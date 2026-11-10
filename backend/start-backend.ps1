@@ -20,6 +20,9 @@ if ($env:LLM_API_KEY) {
 Write-Host "==> Java: $(java -version 2>&1 | Select-Object -First 1)"
 Write-Host "==> 启动后端（输出同步记录到 backend\backend-start.log）..."
 
+# 部分网络无 IPv6 路由，强制 Java 走 IPv4，避免连智谱报 Network is unreachable
+$env:JAVA_TOOL_OPTIONS = "-Djava.net.preferIPv4Stack=true"
+
 # 输出同步写入日志文件：万一启动失败，直接看日志定位，无需截图
 mvn spring-boot:run 2>&1 | Tee-Object -FilePath "$PSScriptRoot\backend-start.log"
 
