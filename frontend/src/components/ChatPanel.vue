@@ -27,6 +27,11 @@
           <template v-for="(m, i) in messages" :key="i">
             <div class="msg" :class="m.role">
               <img v-if="m.image" :src="m.image" class="msg-img" alt="识景照片" />
+              <div v-if="m.tools?.length" class="msg-tools">
+                <span v-for="(t, ti) in m.tools" :key="ti" class="tool-chip">
+                  🔧 {{ toolLabel(t.name) }}<span v-if="t.args">（{{ toolArgs(t) }}）</span>…
+                </span>
+              </div>
               <div v-if="m.plan" class="plan-card">
                 <div class="plan-head">🗺️ {{ m.plan.days }} 天主题行程</div>
                 <div v-for="d in m.plan.itinerary" :key="d.day" class="plan-day">
@@ -123,8 +128,7 @@ function send() {
   ask(draft.value)
 }
 
-/**
- * 轻量行程意图识别：
+/** 轻量行程意图识别：
  * 显式提及规划/行程/路线，或「N 天 + 主题标签」（如"3天红色主题"）→ 走路线规划 Agent。
  */
 function isPlanIntent(text) {
@@ -179,9 +183,9 @@ function plan(text) {
     })
 }
 
-/** 流式生成回答：sources 事件挂参考来源，delta 逐字追加；首字到达前显示思考呼吸 */
+/** 流式生成回答：sources 事件挂参考来源，tool_call 挂工具状态，delta 逐字追加；首字到达前显示思考呼吸 */
 function reply() {
-  const bubble = { role: 'assistant', text: '', sources: [] }
+  const bubble = { role: 'assistant', text: '', sources: [], tools: [] }
   messages.value.push(bubble)
   streaming.value = true
   thinking.value = true
@@ -190,7 +194,10 @@ function reply() {
     { question: messages.value[messages.value.length - 2].text, attractionId: store.currentAttraction?.id, sessionId },
     (msg) => {
       if (msg.type === 'sources') bubble.sources = msg.items
-      else if (msg.type === 'delta') {
+      else if (msg.type === 'tool_call') {
+        thinking.value = false
+        bubble.tools.push({ name: msg.name, args: msg.args })
+      } else if (msg.type === 'delta') {
         if (!bubble.text) thinking.value = false
         bubble.text += msg.text
       } else if (msg.type === 'error') {
@@ -208,6 +215,29 @@ function reply() {
       thinking.value = false
       controller = null
     })
+}
+
+/** 工具名 → 用户可读的中文状态文案 */
+function toolLabel(name) {
+  return ({
+    getWeather: '正在查询天气',
+    getAttractionDetail: '正在查阅景点资料',
+    planRoute: '正在规划路线',
+    getFoods: '正在查询美食',
+  })[name] || `正在调用 ${name}`
+}
+
+/** 工具参数摘要（天气：城市+日期；其余截断 JSON） */
+function toolArgs(t) {
+  try {
+    const a = typeof t.args === 'string' ? JSON.parse(t.args) : t.args
+    if (t.name === 'getWeather') return `${a.city || ''} ${a.date || ''}`.trim()
+    if (t.name === 'getFoods') return a.city || ''
+    if (t.name === 'planRoute') return `${a.city || ''} ${a.days ? a.days + '天' : ''}`.trim()
+    return a.attractionId || ''
+  } catch {
+    return ''
+  }
 }
 
 /** 多模态识景：照片 → 一次性描述（非流式） */
@@ -473,6 +503,39 @@ function close() {
   border-radius: 999px;
   border: 1px solid rgba(125, 211, 252, 0.35);
   color: var(--accent);
+}
+
+/* 工具调用状态 */
+.msg-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1px dashed rgba(125, 211, 252, 0.45);
+  background: rgba(125, 211, 252, 0.06);
+  color: var(--accent);
+  animation: toolPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes toolPulse {
+
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }
 
 /* 行程卡片 */

@@ -8,6 +8,7 @@ import com.guijian.guangxi.plan.TravelPlanAgent;
 import com.guijian.guangxi.rag.KnowledgeChunk;
 import com.guijian.guangxi.rag.RagService;
 import com.guijian.guangxi.session.ChatSessionService;
+import com.guijian.guangxi.tools.ToolRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -65,15 +66,18 @@ public class AiController {
     private final TtsAdapter tts;
     private final ChatSessionService sessions;
     private final TravelPlanAgent planAgent;
+    private final ToolRegistry toolRegistry;
     private final ObjectMapper mapper;
 
     public AiController(LlmAdapter llm, RagService rag, TtsAdapter tts,
-                        ChatSessionService sessions, TravelPlanAgent planAgent, ObjectMapper mapper) {
+                        ChatSessionService sessions, TravelPlanAgent planAgent,
+                        ToolRegistry toolRegistry, ObjectMapper mapper) {
         this.llm = llm;
         this.rag = rag;
         this.tts = tts;
         this.sessions = sessions;
         this.planAgent = planAgent;
+        this.toolRegistry = toolRegistry;
         this.mapper = mapper;
     }
 
@@ -114,10 +118,11 @@ public class AiController {
 
         String system = """
                 你是文旅导览应用《桂见广西》的 AI 讲解员"桂桂"。回答规则：
-                1. 只依据【参考资料】回答；资料不足以回答时坦诚说明，可建议游客实地探访，严禁编造。
-                2. 结合【对话历史】理解指代——"它""这里""那个景点"指向上一轮谈到的景点，先在心里把指代还原成具体景点名再作答。
-                3. 200 字以内，口语化、亲切，像导游面对游客。
-                4. 涉及历史事件与人物保持严谨，不添加资料之外的"史实"。
+                1. 只依据【参考资料】与工具查询结果回答；资料不足以回答时坦诚说明，可建议游客实地探访，严禁编造。
+                2. 需要天气、美食、景点详情、行程规划等信息时，主动调用提供的工具查询，不要凭记忆编造数据。
+                3. 结合【对话历史】理解指代——"它""这里""那个景点"指向上一轮谈到的景点，先在心里把指代还原成具体景点名再作答。
+                4. 200 字以内，口语化、亲切，像导游面对游客。
+                5. 涉及历史事件与人物保持严谨，不添加资料之外的"史实"。
                 """;
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(system));
@@ -126,8 +131,61 @@ public class AiController {
 
         StringBuilder collector = new StringBuilder();
         String sid = req.sessionId();
-        stream(emitter, messages, sources, collector,
-                () -> sessions.append(sid, question, collector.toString()));
+        // 工具调用循环：模型发起 → tool_call 事件推前端 → ToolRegistry 白名单执行 → 结果回填 → 继续生成
+        SSE_EXECUTOR.execute(() -> {
+            AtomicBoolean done = new AtomicBoolean(false);
+            AtomicBoolean gotDelta = new AtomicBoolean(false);
+            Runnable finish = () -> {
+                if (done.compareAndSet(false, true)) {
+                    send(emitter, Map.of("type", "done"));
+                    emitter.complete();
+                }
+            };
+            emitter.onTimeout(finish);
+            emitter.onError(e -> done.set(true));
+            try {
+                send(emitter, Map.of("type", "sources", "items", sources));
+                llm.chatWithTools(messages, toolRegistry.listDefs(), toolRegistry::invoke,
+                        new LlmAdapter.ToolStreamHandler() {
+                            @Override
+                            public void onToolCall(String name, String argumentsJson) {
+                                send(emitter, Map.of("type", "tool_call", "name", name, "args", argumentsJson));
+                            }
+
+                            @Override
+                            public void onDelta(String delta) {
+                                gotDelta.set(true);
+                                collector.append(delta);
+                                send(emitter, Map.of("type", "delta", "text", delta));
+                            }
+
+                            @Override
+                            public void onComplete() {
+                                if (!gotDelta.get()) {
+                                    send(emitter, Map.of("type", "error", "message",
+                                            "AI 返回了空回答：请检查 API Key 与模型配置"));
+                                } else {
+                                    try {
+                                        sessions.append(sid, question, collector.toString());
+                                    } catch (Exception ignored) {
+                                        // 历史回写失败不影响本次回答
+                                    }
+                                }
+                                finish.run();
+                            }
+
+                            @Override
+                            public void onError(Throwable t) {
+                                log.warn("LLM 流式失败", t);
+                                send(emitter, Map.of("type", "error", "message", friendly(t)));
+                                finish.run();
+                            }
+                        });
+            } catch (Exception e) {
+                log.warn("SSE 处理异常", e);
+                finish.run();
+            }
+        });
         return emitter;
     }
 
@@ -139,7 +197,7 @@ public class AiController {
         SseEmitter emitter = new SseEmitter(120_000L);
         int days = req.days() <= 0 ? 2 : Math.min(req.days(), 7);
         List<String> tags = req.tags() == null ? List.of() : req.tags();
-        TravelPlanAgent.PlanReq normalized = new TravelPlanAgent.PlanReq(days, req.budget(), tags);
+        TravelPlanAgent.PlanReq normalized = new TravelPlanAgent.PlanReq(req.city(), days, req.budget(), tags);
 
         SSE_EXECUTOR.execute(() -> {
             try {

@@ -52,4 +52,55 @@ public interface LlmAdapter {
         default void onError(Throwable error) {
         }
     }
+
+    // ---------- 工具调用（function calling） ----------
+
+    /** 工具定义——name/description/JSON Schema 参数描述，白名单即注册表 */
+    record ToolDef(String name, String description, String parametersJson) {
+    }
+
+    /** 工具执行器：由业务层（ToolRegistry）实现，返回结果字符串（JSON 文本） */
+    interface ToolInvoker {
+        String invoke(String name, String argumentsJson);
+    }
+
+    /** 工具调用流式回调：onToolCall 供 SSE 推送「正在查询…」状态 */
+    interface ToolStreamHandler {
+        void onToolCall(String name, String argumentsJson);
+
+        void onDelta(String delta);
+
+        void onComplete();
+
+        default void onError(Throwable error) {
+        }
+    }
+
+    /** 最多连续工具调用轮数（防模型循环调用打爆 API） */
+    int MAX_TOOL_ROUNDS = 3;
+
+    /**
+     * 带工具调用的流式对话：
+     * 模型可发起工具调用 → 调用方经 ToolInvoker（白名单内）执行 → 结果回填 → 模型继续生成。
+     * 未覆写的适配器降级为普通流式（忽略工具），保证旧链路不破。
+     */
+    default void chatWithTools(List<ChatMessage> messages, List<ToolDef> tools,
+                               ToolInvoker invoker, ToolStreamHandler handler) {
+        chatStream(messages, new StreamHandler() {
+            @Override
+            public void onDelta(String delta) {
+                handler.onDelta(delta);
+            }
+
+            @Override
+            public void onComplete() {
+                handler.onComplete();
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                handler.onError(error);
+            }
+        });
+    }
 }

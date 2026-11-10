@@ -46,8 +46,8 @@ public class TravelPlanAgent {
         this.rag = rag;
     }
 
-    /** 规划请求：天数、预算（可空）、兴趣标签 */
-    public record PlanReq(int days, String budget, List<String> tags) {
+    /** 规划请求：限定城市（可空）、天数、预算（可空）、兴趣标签 */
+    public record PlanReq(String city, int days, String budget, List<String> tags) {
     }
 
     /** 单日行程 */
@@ -105,6 +105,7 @@ public class TravelPlanAgent {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("days", req.days());
+        out.put("city", req.city() == null ? "" : req.city());
         out.put("budget", req.budget() == null ? "" : req.budget());
         out.put("tags", req.tags() == null ? List.of() : req.tags());
         out.put("itinerary", itinerary);
@@ -181,6 +182,7 @@ public class TravelPlanAgent {
                 """;
         String user = "【候选景点】\n" + candidate
                 + "\n【需求】天数：" + req.days() + " 天（必须安排满 " + req.days() + " 天）"
+                + (req.city() == null || req.city().isBlank() ? "" : "；限定城市：" + req.city() + "（只安排该城市及顺路景点）")
                 + "；预算：" + (req.budget() == null || req.budget().isBlank() ? "不限" : req.budget())
                 + "；兴趣标签：" + (req.tags() == null || req.tags().isEmpty() ? "不限" : String.join("、", req.tags()));
 
@@ -242,6 +244,20 @@ public class TravelPlanAgent {
         List<String> pool = pickPool(req.tags());
         List<String> ids = new ArrayList<>(pool);
         ids.removeIf(id -> !byId.containsKey(id)); // 池子本身也过一遍白名单，防内容层后续改名
+        if (req.city() != null && !req.city().isBlank()) {
+            // 限定城市：优先保留该城景点，不足时保持原序（避免空行程）
+            String c = req.city();
+            List<String> filtered = new ArrayList<>();
+            for (String id : ids) {
+                RagService.AttractionBrief b = byId.get(id);
+                if (b.cityName().contains(c) || c.contains(b.cityName()) || b.cityId().equalsIgnoreCase(c)) {
+                    filtered.add(id);
+                }
+            }
+            if (!filtered.isEmpty()) {
+                ids = filtered;
+            }
+        }
 
         int days = Math.max(1, Math.min(7, req.days()));
         List<PlanDay> out = new ArrayList<>();
