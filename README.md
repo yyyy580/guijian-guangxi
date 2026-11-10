@@ -12,7 +12,7 @@
 
 | 能力 | 说明 | 模型 |
 |---|---|---|
-| RAG 知识问答（多轮） | 九景内容自动构建向量知识库，只依据资料回答并附参考来源，拒绝编造；sessionId 会话记忆支持追问与指代消解（"它"自动指向上一轮景点） | glm-4-flash + embedding-3 |
+| RAG 知识问答（多轮 + 工具调用） | 九景内容自动构建向量知识库，只依据资料回答并附参考来源，拒绝编造；sessionId 会话记忆支持追问与指代消解；支持 function calling——"桂林明天天气怎么样，适合去漓江吗"会自动调用天气工具再作答，调用过程实时可见 | glm-4-flash + embedding-3 |
 | 路线规划 Agent | 输入天数/预算/兴趣标签（山水、红色、海滨、美食），输出结构化行程 JSON + 流式口语化推荐语；景点严格限定九景白名单，禁止编造 | glm-4-flash |
 | AI 讲解员 | 依据景点全量资料生成口播讲解词，流式字幕 + 逐句语音朗读 | glm-4-flash |
 | 多模态识景 | 上传旅行照片，AI 描述风景与氛围并给出旅行建议 | glm-4v-flash |
@@ -33,8 +33,9 @@ guijian-guangxi/
 │               ├─ AI 适配器模式：provider=stub/zhipu 环境变量一键切换，供应商可整体替换
 │               ├─ 简化版 RAG：内容 JSON 自动分块，向量检索优先、关键词兜底，当前景点加权
 │               ├─ 多轮会话：sessionId + 最近 6 轮历史（内存 Map），指代消解追问
+│               ├─ 工具调用（function calling）：天气/景点资料/行程规划/美食 4 工具白名单注册，SSE tool_call 事件全程可视
 │               ├─ 路线规划 Agent：结构化行程 JSON + 九景白名单校验 + stub 模板，SSE 先推 plan 再流式讲解
-│               └─ SSE 统一 JSON 消息协议（sources / plan / delta / done / error）
+│               └─ SSE 统一 JSON 消息协议（sources / tool_call / plan / delta / done / error）
 ├─ content/     内容数据层（城市 / 景点 / 美食 / GeoJSON，全部 JSON）
 └─ docs/        方案书与架构文档
 ```
