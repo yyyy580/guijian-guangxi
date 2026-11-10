@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.guijian.guangxi.adapter.ChatMessage;
 import com.guijian.guangxi.adapter.LlmAdapter;
 import com.guijian.guangxi.adapter.TtsAdapter;
+import com.guijian.guangxi.plan.TravelPlanAgent;
 import com.guijian.guangxi.rag.KnowledgeChunk;
 import com.guijian.guangxi.rag.RagService;
+import com.guijian.guangxi.session.ChatSessionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -27,12 +29,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * AI 能力接口（SSE 流式）：
- * - POST /api/chat    RAG 知识问答：检索知识块 → 依据资料流式回答（事件：sources/delta/done/error）
- * - POST /api/narrate AI 讲解员：依据景点全量资料生成口播讲解词（事件：delta/done/error）
- * - POST /api/vision  多模态识景：照片描述（非流式，演示模式返回明确提示）
- * - POST /api/tts     语音合成：整段文本 → audio/wav（演示模式返回 503，前端回退本地语音）
+ * - POST /api/session  新建会话：返回 sessionId，后续 SSE 请求带上即续上下文
+ * - POST /api/chat     RAG 知识问答（多轮）：检索知识块 → 依据资料流式回答（事件：sources/delta/done/error）
+ * - POST /api/plan     路线规划 Agent：结构化行程（事件：plan/delta/done/error）
+ * - POST /api/narrate  AI 讲解员：依据景点全量资料生成口播讲解词（事件：delta/done/error）
+ * - POST /api/vision   多模态识景：照片描述（非流式，演示模式返回明确提示）
+ * - POST /api/tts      语音合成：整段文本 → audio/wav（演示模式返回 503，前端回退本地语音）
  *
- * SSE 消息统一为 JSON：{type, text?/message?/items?}，前端按 type 分发。
+ * SSE 消息统一为 JSON：{type, text?/message?/items?/plan?}，前端按 type 分发。
  */
 @RestController
 @RequestMapping("/api")
@@ -44,7 +48,7 @@ public class AiController {
     private static final java.util.concurrent.Executor SSE_EXECUTOR =
             java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
-    record ChatReq(String question, String attractionId) {
+    record ChatReq(String question, String attractionId, String sessionId) {
     }
 
     record NarrateReq(String attractionId) {
@@ -59,13 +63,24 @@ public class AiController {
     private final LlmAdapter llm;
     private final RagService rag;
     private final TtsAdapter tts;
+    private final ChatSessionService sessions;
+    private final TravelPlanAgent planAgent;
     private final ObjectMapper mapper;
 
-    public AiController(LlmAdapter llm, RagService rag, TtsAdapter tts, ObjectMapper mapper) {
+    public AiController(LlmAdapter llm, RagService rag, TtsAdapter tts,
+                        ChatSessionService sessions, TravelPlanAgent planAgent, ObjectMapper mapper) {
         this.llm = llm;
         this.rag = rag;
         this.tts = tts;
+        this.sessions = sessions;
+        this.planAgent = planAgent;
         this.mapper = mapper;
+    }
+
+    /** 新建会话：前端拿到 sessionId 后，问答/规划请求都带上 */
+    @PostMapping("/session")
+    public Map<String, String> session() {
+        return Map.of("sessionId", sessions.create());
     }
 
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -77,7 +92,11 @@ public class AiController {
             return emitter;
         }
 
-        List<RagService.Retrieved> hits = rag.search(question, req.attractionId(), 4);
+        // 多轮：历史拼上下文做指代消解；检索 query 拼上一轮提问，缓解"它/这里"造成的召回偏差
+        List<ChatMessage> history = sessions.history(req.sessionId());
+        String prevQuestion = sessions.lastUserMessage(req.sessionId());
+        String searchQuery = prevQuestion == null ? question : prevQuestion + " " + question;
+        List<RagService.Retrieved> hits = rag.search(searchQuery, req.attractionId(), 4);
         StringBuilder ctx = new StringBuilder();
         List<Map<String, String>> sources = new ArrayList<>();
         int i = 1;
@@ -96,11 +115,72 @@ public class AiController {
         String system = """
                 你是文旅导览应用《桂见广西》的 AI 讲解员"桂桂"。回答规则：
                 1. 只依据【参考资料】回答；资料不足以回答时坦诚说明，可建议游客实地探访，严禁编造。
-                2. 200 字以内，口语化、亲切，像导游面对游客。
-                3. 涉及历史事件与人物保持严谨，不添加资料之外的"史实"。
+                2. 结合【对话历史】理解指代——"它""这里""那个景点"指向上一轮谈到的景点，先在心里把指代还原成具体景点名再作答。
+                3. 200 字以内，口语化、亲切，像导游面对游客。
+                4. 涉及历史事件与人物保持严谨，不添加资料之外的"史实"。
                 """;
-        String user = "【参考资料】\n" + ctx + "【游客问题】" + question;
-        stream(emitter, List.of(ChatMessage.system(system), ChatMessage.user(user)), sources);
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(ChatMessage.system(system));
+        messages.addAll(history);
+        messages.add(ChatMessage.user("【参考资料】\n" + ctx + "【游客问题】" + question));
+
+        StringBuilder collector = new StringBuilder();
+        String sid = req.sessionId();
+        stream(emitter, messages, sources, collector,
+                () -> sessions.append(sid, question, collector.toString()));
+        return emitter;
+    }
+
+    /**
+     * 路线规划 Agent：先推 plan（结构化行程 JSON），再流式推口语化推荐语（delta），收尾 done。
+     */
+    @PostMapping(value = "/plan", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter plan(@RequestBody TravelPlanAgent.PlanReq req) {
+        SseEmitter emitter = new SseEmitter(120_000L);
+        int days = req.days() <= 0 ? 2 : Math.min(req.days(), 7);
+        List<String> tags = req.tags() == null ? List.of() : req.tags();
+        TravelPlanAgent.PlanReq normalized = new TravelPlanAgent.PlanReq(days, req.budget(), tags);
+
+        SSE_EXECUTOR.execute(() -> {
+            try {
+                Map<String, Object> plan = planAgent.buildPlan(normalized);
+                send(emitter, Map.of("type", "plan", "plan", plan));
+                if (planAgent.isStub()) {
+                    // 演示模式：模板推荐语切块伪流式，无 Key 也完整可演示
+                    String text = planAgent.stubNarration(plan);
+                    for (int i = 0; i < text.length(); i += 6) {
+                        send(emitter, Map.of("type", "delta", "text", text.substring(i, Math.min(text.length(), i + 6))));
+                    }
+                    send(emitter, Map.of("type", "done"));
+                    emitter.complete();
+                    return;
+                }
+                llm.chatStream(planAgent.narrationMessages(plan), new LlmAdapter.StreamHandler() {
+                    @Override
+                    public void onDelta(String delta) {
+                        send(emitter, Map.of("type", "delta", "text", delta));
+                    }
+
+                    @Override
+                    public void onComplete() {
+                        send(emitter, Map.of("type", "done"));
+                        emitter.complete();
+                    }
+
+                    @Override
+                    public void onError(Throwable t) {
+                        log.warn("行程推荐语生成失败", t);
+                        send(emitter, Map.of("type", "error", "message", friendly(t)));
+                        send(emitter, Map.of("type", "done"));
+                        emitter.complete();
+                    }
+                });
+            } catch (Exception e) {
+                log.warn("行程规划失败", e);
+                send(emitter, Map.of("type", "error", "message", friendly(e)));
+                emitter.complete();
+            }
+        });
         return emitter;
     }
 
@@ -120,7 +200,7 @@ public class AiController {
                 - 口语化、短句，适合语音朗读；结尾一句引导游客身临其境。
                 只使用资料中的信息，严禁编造。
                 """;
-        stream(emitter, List.of(ChatMessage.system(system), ChatMessage.user("景点资料：\n" + raw)), null);
+        stream(emitter, List.of(ChatMessage.system(system), ChatMessage.user("景点资料：\n" + raw)), null, null, null);
         return emitter;
     }
 
@@ -190,8 +270,12 @@ public class AiController {
 
     /**
      * 先推 sources（参考来源），再推 delta 增量，收尾 done（幂等，防 [DONE] 与兜底重复）。
+     *
+     * @param collector 非空时收集完整回答（多轮历史回写用）
+     * @param afterSave 正常 onComplete 且 collector 有内容时回调（保存会话历史）；异常/超时不回调
      */
-    private void stream(SseEmitter emitter, List<ChatMessage> messages, List<Map<String, String>> sources) {
+    private void stream(SseEmitter emitter, List<ChatMessage> messages, List<Map<String, String>> sources,
+                        StringBuilder collector, Runnable afterSave) {
         SSE_EXECUTOR.execute(() -> {
             AtomicBoolean done = new AtomicBoolean(false);
             AtomicBoolean gotDelta = new AtomicBoolean(false);
@@ -211,6 +295,9 @@ public class AiController {
                     @Override
                     public void onDelta(String delta) {
                         gotDelta.set(true);
+                        if (collector != null) {
+                            collector.append(delta);
+                        }
                         send(emitter, Map.of("type", "delta", "text", delta));
                     }
 
@@ -220,6 +307,12 @@ public class AiController {
                             // 流"正常"结束却一个字没吐：多半是 Key/模型配置有误被静默吞掉
                             send(emitter, Map.of("type", "error", "message",
                                     "AI 返回了空回答：请检查 API Key 与模型配置"));
+                        } else if (afterSave != null) {
+                            try {
+                                afterSave.run();
+                            } catch (Exception ignored) {
+                                // 历史回写失败不影响本次回答
+                            }
                         }
                         finish.run();
                     }

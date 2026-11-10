@@ -27,6 +27,17 @@
           <template v-for="(m, i) in messages" :key="i">
             <div class="msg" :class="m.role">
               <img v-if="m.image" :src="m.image" class="msg-img" alt="识景照片" />
+              <div v-if="m.plan" class="plan-card">
+                <div class="plan-head">🗺️ {{ m.plan.days }} 天主题行程</div>
+                <div v-for="d in m.plan.itinerary" :key="d.day" class="plan-day">
+                  <div class="pd-title">Day {{ d.day }} · {{ d.city }}</div>
+                  <div class="pd-spots">
+                    <span v-for="a in d.attractions" :key="a.id" class="pd-spot">{{ a.name }}</span>
+                  </div>
+                  <div class="pd-meta">🍜 {{ d.food }}</div>
+                  <div class="pd-meta pd-reason">{{ d.reason }}</div>
+                </div>
+              </div>
               <p v-if="m.text">{{ m.text }}</p>
               <div v-if="m.sources?.length" class="msg-src">
                 <span v-for="s in m.sources" :key="s.name + s.section">{{ s.name }}·{{ s.section }}</span>
@@ -62,24 +73,25 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { useAppStore } from '@/stores/app'
-import { chatStream, seeImage } from '@/api/ai'
+import { chatStream, planStream, seeImage, ensureSession } from '@/api/ai'
 
 const store = useAppStore()
 
 const open = ref(false)
 const draft = ref('')
-const messages = ref([]) // {role:'user'|'assistant', text, image?, sources?}
+const messages = ref([]) // {role:'user'|'assistant', text, image?, sources?, plan?}
 const streaming = ref(false)
 const thinking = ref(false)
 const listEl = ref(null)
 const fileEl = ref(null)
 let controller = null
+let sessionId = ''
 
 const quickQuestions = [
   '百色起义是谁领导的？',
   '漓江为什么甲天下？',
   '银滩的沙为什么是银色的？',
-  '靖西鹅泉有什么传说？',
+  '帮我规划3天红色主题行程',
 ]
 
 const placeholder = computed(() =>
@@ -95,15 +107,76 @@ function scrollToBottom() {
   })
 }
 
-function ask(q) {
+async function ask(q) {
   if (streaming.value || !q.trim()) return
   draft.value = ''
   messages.value.push({ role: 'user', text: q.trim() })
-  reply()
+  sessionId = await ensureSession()
+  if (isPlanIntent(q)) {
+    plan(q.trim())
+  } else {
+    reply()
+  }
 }
 
 function send() {
   ask(draft.value)
+}
+
+/**
+ * 轻量行程意图识别：
+ * 显式提及规划/行程/路线，或「N 天 + 主题标签」（如"3天红色主题"）→ 走路线规划 Agent。
+ */
+function isPlanIntent(text) {
+  if (/规划|行程|路线|游线/.test(text)) return true
+  const hasDays = /(\d+)\s*天/.test(text)
+  const hasTheme = /(红色|山水|海滨|海岛|美食|主题)/.test(text)
+  return hasDays && hasTheme
+}
+
+/** 从自然语言里抽取天数与主题标签（识别不到走默认） */
+function parsePlanReq(text) {
+  const days = Math.max(1, Math.min(7, parseInt(text.match(/(\d+)\s*天/)?.[1] || '2', 10)))
+  const tags = []
+  if (/红色|纪念馆|起义/.test(text)) tags.push('红色')
+  if (/山水|漓江|喀斯特/.test(text)) tags.push('山水')
+  if (/海滨|海边|沙滩|海岛/.test(text)) tags.push('海滨')
+  if (/美食|小吃|吃/.test(text)) tags.push('美食')
+  return { days, tags }
+}
+
+/** 路线规划：plan 事件渲染行程卡片，推荐语继续流式追加 */
+function plan(text) {
+  const bubble = { role: 'assistant', text: '', plan: null }
+  messages.value.push(bubble)
+  streaming.value = true
+  thinking.value = true
+  controller = new AbortController()
+  const { days, tags } = parsePlanReq(text)
+  planStream(
+    { days, tags, sessionId },
+    (msg) => {
+      if (msg.type === 'plan') {
+        thinking.value = false
+        bubble.plan = msg.plan
+      } else if (msg.type === 'delta') {
+        if (!bubble.text) thinking.value = false
+        bubble.text += msg.text
+      } else if (msg.type === 'error') {
+        thinking.value = false
+        bubble.text += (bubble.text ? '\n' : '') + (msg.message || '服务异常')
+      }
+    },
+    controller.signal,
+  )
+    .catch((err) => {
+      if (err.name !== 'AbortError') bubble.text += (bubble.text ? '\n' : '') + '连接中断，请稍后再试'
+    })
+    .finally(() => {
+      streaming.value = false
+      thinking.value = false
+      controller = null
+    })
 }
 
 /** 流式生成回答：sources 事件挂参考来源，delta 逐字追加；首字到达前显示思考呼吸 */
@@ -114,7 +187,7 @@ function reply() {
   thinking.value = true
   controller = new AbortController()
   chatStream(
-    { question: messages.value[messages.value.length - 2].text, attractionId: store.currentAttraction?.id },
+    { question: messages.value[messages.value.length - 2].text, attractionId: store.currentAttraction?.id, sessionId },
     (msg) => {
       if (msg.type === 'sources') bubble.sources = msg.items
       else if (msg.type === 'delta') {
@@ -400,6 +473,66 @@ function close() {
   border-radius: 999px;
   border: 1px solid rgba(125, 211, 252, 0.35);
   color: var(--accent);
+}
+
+/* 行程卡片 */
+.plan-card {
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  background: rgba(7, 19, 31, 0.55);
+  overflow: hidden;
+}
+
+.plan-head {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(125, 211, 252, 0.08);
+  border-bottom: 1px solid rgba(125, 211, 252, 0.18);
+}
+
+.plan-day {
+  padding: 9px 12px;
+  border-bottom: 1px dashed rgba(125, 211, 252, 0.14);
+}
+
+.plan-day:last-child {
+  border-bottom: none;
+}
+
+.pd-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(232, 241, 248, 0.95);
+  margin-bottom: 6px;
+}
+
+.pd-spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.pd-spot {
+  font-size: 11.5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(79, 125, 217, 0.22);
+  border: 1px solid rgba(79, 125, 217, 0.45);
+  color: rgba(232, 241, 248, 0.92);
+}
+
+.pd-meta {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  line-height: 1.7;
+}
+
+.pd-reason {
+  color: rgba(232, 241, 248, 0.55);
 }
 
 /* 输入区 */

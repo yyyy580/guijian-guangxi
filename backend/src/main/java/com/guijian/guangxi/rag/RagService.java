@@ -45,6 +45,8 @@ public class RagService {
 
     private final List<KnowledgeChunk> chunks = new ArrayList<>();
     private final Map<String, String> rawJsonById = new HashMap<>();
+    /** 景点目录（id/name/city/tags/summary/extended）——路线规划 Agent 的九景白名单 */
+    private final Map<String, AttractionBrief> briefs = new LinkedHashMap<>();
     /** 与 chunks 一一对应；null = 关键词模式 */
     private volatile float[][] vectors;
     /** 上次索引构建失败时间戳；5 分钟内不重试，避免每次提问都打一遍 embedding API */
@@ -93,6 +95,11 @@ public class RagService {
                             chunks.add(new KnowledgeChunk(id, name, cityId, cityName, label, text));
                         }
                     });
+
+                    List<String> tags = new ArrayList<>();
+                    a.path("tags").forEach(tg -> tags.add(tg.asText()));
+                    briefs.put(id, new AttractionBrief(id, name, cityId, cityName, List.copyOf(tags),
+                            a.path("summary").asText(""), n.path("extended").asText("")));
                 }
             }
             log.info("RAG 知识库装载完成：{} 个景点，{} 条知识块（检索模式：{}）",
@@ -110,6 +117,16 @@ public class RagService {
     /** 景点原始 JSON（讲解词生成的完整上下文） */
     public String attractionJson(String attractionId) {
         return rawJsonById.get(attractionId);
+    }
+
+    /** 景点目录条目——路线规划 Agent 的白名单数据源 */
+    public record AttractionBrief(String id, String name, String cityId, String cityName,
+                                  List<String> tags, String summary, String extended) {
+    }
+
+    /** 已入库景点目录（入库顺序，去重） */
+    public List<AttractionBrief> catalog() {
+        return List.copyOf(briefs.values());
     }
 
     public record Retrieved(KnowledgeChunk chunk, double score) {
