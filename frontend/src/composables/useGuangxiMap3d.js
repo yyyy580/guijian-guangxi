@@ -297,29 +297,58 @@ export function useGuangxiMap3d() {
           }))
         : plainTop
 
-      // LOD 两档几何：近距高档全量坐标；远距低档环坐标抽稀 stride=2（仅四城高台，需保留开卷动画与精确拾取）
-      // 其余 10 市无动画需求 → 直接合并进 plainTopParts/plainSideParts（合计仅 2 draw call）
-      const buildGeo = (stride) => {
-        const parts = []
+      // 四城 LOD：拆分盖面/侧壁 → 各自 mergeVertices 去重 → 分材质合并。
+      // ⚠️ 不能对"带 groups 的多材质挤出几何"直接 mergeVertices——输出会丢失/错位 groups，
+      //    多材质分配崩坏（百色/北海顶面消失只剩侧壁线框，真机截图实锤）。
+      //    因此 LOD 每档为 Group{ 顶面 mesh(topMat), 侧壁 mesh(sideCity) }，完全不依赖 groups。
+      // 低档抽稀陷阱：复杂边界（百色山区锯齿/北海海岸线）按序抽稀会自交，挤出产出 0 三角形，
+      //    校验低档顶面三角数骤降即回退高档几何（正确性优先）。
+      const buildGeoParts = (stride) => {
+        const topParts = [], sideParts = []
         polys.forEach((poly) => {
           const ring = stride > 1 ? poly.map((r) => simplifyRing(r, stride)) : poly
-          parts.push(new THREE.ExtrudeGeometry(polygonToShape(ring, project), {
-            depth, bevelEnabled: false,
-          }))
+          const raw = new THREE.ExtrudeGeometry(polygonToShape(ring, project), { depth, bevelEnabled: false })
+          splitExtrudeByGroupsShared(raw).forEach(({ geo, mi }) => {
+            const dedup = mergeVertices(geo)
+            geo.dispose()
+            ;(mi === 0 ? topParts : sideParts).push(dedup)
+          })
+          raw.dispose()
         })
-        const raw = parts.length === 1 ? parts[0] : mergeGeometries(parts.map(toNI), false)
-        parts.forEach((g) => g !== raw && g.dispose())
-        vertStats.before += raw.attributes.position.count
-        const merged = mergeVertices(raw)
-        vertStats.after += merged.attributes.position.count
-        raw.dispose()
-        return merged
+        const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3
+        const topGeo = topParts.length === 1 ? topParts[0] : mergeGeometries(topParts, false)
+        const sideGeo = sideParts.length === 1 ? sideParts[0] : mergeGeometries(sideParts, false)
+        return {
+          topGeo, sideGeo,
+          topTris: tris(topGeo), sideTris: tris(sideGeo),
+          dispose() { topGeo.dispose(); sideGeo.dispose() },
+        }
+      }
+
+      const makeLevel = (parts, mat) => {
+        const g = new THREE.Group()
+        g.add(new THREE.Mesh(reg(parts.topGeo), mat))
+        g.add(new THREE.Mesh(reg(parts.sideGeo), sideCity))
+        return g
       }
 
       if (isFour) {
         const lod = new THREE.LOD()
-        lod.addLevel(new THREE.Mesh(reg(buildGeo(1)), [topMat, sideCity]), 0)
-        lod.addLevel(new THREE.Mesh(reg(buildGeo(2)), [topMat, sideCity]), 130)
+        const high = buildGeoParts(1)
+        const low = buildGeoParts(2)
+        // 低档抽稀安全性校验：正常抽稀顶面三角数约减半（≈0.5），自交失败会骤降至接近 0
+        // ——阈值取 0.25，避免把正常减半误判为失败而全部回退高档
+        if (low.topTris < high.topTris * 0.25 || low.topTris === 0) {
+          low.dispose()
+          if (import.meta.env.DEV) console.info(`[GX 性能] ${name} 低档抽稀三角化失败（顶面 ${low.topTris} / 高档 ${high.topTris}），该市 LOD 低档回退全量坐标`)
+          lod.addLevel(makeLevel(high, topMat), 0)
+          lod.addLevel(makeLevel(high, topMat), 130)
+        } else {
+          vertStats.before += high.topTris + high.sideTris
+          vertStats.after += low.topTris + low.sideTris
+          lod.addLevel(makeLevel(high, topMat), 0)
+          lod.addLevel(makeLevel(low, topMat), 130)
+        }
 
         lod.userData.pick = { name, city }
         group.add(lod)
