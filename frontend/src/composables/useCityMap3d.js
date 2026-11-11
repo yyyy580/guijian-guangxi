@@ -19,7 +19,9 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator } from 'd3-geo'
+import gsap from 'gsap'
 import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
+import { createLightingRig } from './useLighting'
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
 const DEPTH = 2.2    // 区县凸台厚度
@@ -27,7 +29,10 @@ const DEPTH = 2.2    // 区县凸台厚度
 export function useCityMap3d() {
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
   let mapRoot = null
+  let lightingRig = null // 时间光照装置（applyTheme GSAP 过渡）
+  let flyTween = null    // 景点飞行运镜（进行中时新点击先打断）
   const layers = {}        // { reflection, ringFx, ripple, beams, particles }
+  const beamMats = []      // 景点光柱 ShaderMaterial（夜晚发光倍率调节）
   const flowTextures = []
   const rippleRings = []
   const spinLoops = []     // 旋转部件：刻度环 / 亮弧
@@ -132,14 +137,19 @@ export function useCityMap3d() {
         uniforms: {
           cBottom: { value: cityColor.clone().multiplyScalar(0.4) },
           cTop: { value: new THREE.Color('#eaffff') },
+          uBoost: { value: 1.0 }, // 时间光照倍率：夜晚 1.35 更亮，清晨 0.9 柔和
         },
         vertexShader: /* glsl */`
           varying float vY;
           void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */`
-          uniform vec3 cBottom; uniform vec3 cTop; varying float vY;
-          void main() { gl_FragColor = vec4(mix(cBottom, cTop, pow(vY, 0.7)), 0.16 + vY * 0.78); }`,
+          uniform vec3 cBottom; uniform vec3 cTop; uniform float uBoost; varying float vY;
+          void main() {
+            vec3 col = mix(cBottom, cTop, pow(vY, 0.7)) * uBoost;
+            gl_FragColor = vec4(col, clamp(0.16 * uBoost + vY * 0.78 * uBoost, 0.0, 1.0));
+          }`,
       }))
+      beamMats.push(mat)
       const cylinder = new THREE.Mesh(reg(new THREE.CylinderGeometry(0.16, 0.34, h, 12, 1, true)), mat)
       cylinder.rotation.x = Math.PI / 2
       cylinder.position.z = DEPTH + h / 2
@@ -374,7 +384,8 @@ export function useCityMap3d() {
     controls.maxPolarAngle = 1.35
     controls.target.set(0, 0, 0)
 
-    scene.add(new THREE.AmbientLight('#8ab8d8', 1.15))
+    const ambient = new THREE.AmbientLight('#8ab8d8', 1.15)
+    scene.add(ambient)
     const sun = new THREE.DirectionalLight('#cfeaff', 1.5)
     sun.position.set(60, 90, 40)
     scene.add(sun)
@@ -427,8 +438,12 @@ export function useCityMap3d() {
 
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.4, 0.38))
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.4, 0.38)
+    composer.addPass(bloomPass)
     composer.addPass(new OutputPass())
+
+    // 时间光照装置：主题切换 GSAP 1.5s 过渡（灯光/背景/雾/Bloom/光柱倍率/网格亮度）
+    lightingRig = createLightingRig({ scene, ambient, sun, fill, grid, bloomPass, beamMats })
 
     bindPicking(renderer.domElement, { onPick, onHoverSpot })
 
@@ -463,10 +478,65 @@ export function useCityMap3d() {
     animate(new THREE.Clock())
   }
 
+  /**
+   * 景点飞行运镜：相机沿二次贝塞尔曲线（起→高空侧偏控制点→景点光柱上方）平滑飞抵，
+   * onComplete 后再弹卡片，替代硬切。进行中再次点击会先打断旧飞行。
+   */
+  function flyTo(attractionId, { onArrive } = {}) {
+    const hit = spotPicks.find((p) => p.attraction.id === attractionId && p.mesh.geometry?.type === 'CylinderGeometry')
+    if (!hit || !camera) {
+      onArrive?.()
+      return
+    }
+    const mesh = hit.mesh
+    const target = new THREE.Vector3()
+    mesh.getWorldPosition(target) // 光柱底部世界坐标
+    const h = mesh.geometry.parameters.height
+    target.z += DEPTH + h * 0.5 // mapRoot 旋转 x=-π/2，局部 z 轴 = 世界高度轴
+
+    flyTween?.kill()
+    controls.enabled = false
+    const from = camera.position.clone()
+    const targetLook = new THREE.Vector3(target.x, target.y, target.z + 1)
+    const fromLook = controls.target.clone()
+
+    // 控制点：起点与终点中点向上抬升并向侧偏移 → 划出"先升高再俯冲"的弧线
+    const ctrl = from.clone().lerp(target, 0.45)
+    ctrl.y += 16
+    ctrl.add(new THREE.Vector3(Math.cos(from.x) * 10, 0, Math.sin(from.z) * 10))
+
+    const state = { t: 0 }
+    const curve = new THREE.QuadraticBezierCurve3(from, ctrl, target)
+    flyTween = gsap.to(state, {
+      t: 1,
+      duration: 1.25,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        const p = curve.getPoint(state.t)
+        camera.position.copy(p)
+        controls.target.lerpVectors(fromLook, targetLook, state.t)
+      },
+      onComplete: () => {
+        controls.enabled = true
+        flyTween = null
+        onArrive?.()
+      },
+    })
+  }
+
+  /** 时间光照主题切换（CityMap HUD / store 同步驱动） */
+  function setLightTheme(key, opts) {
+    lightingRig?.applyTheme(key, opts)
+  }
+
   /** 完整销毁（几何/材质/贴图/渲染器/DOM/监听） */
   function dispose(container, labelEl) {
     cancelAnimationFrame(rafId)
     rafId = 0
+    flyTween?.kill()
+    flyTween = null
+    lightingRig?.dispose()
+    lightingRig = null
     controls?.dispose()
     scene?.traverse((o) => {
       o.geometry?.dispose?.()
@@ -497,8 +567,9 @@ export function useCityMap3d() {
     flowTextures.length = 0
     rippleRings.length = 0
     spinLoops.length = 0
+    beamMats.length = 0
     hoverDistrict = null
   }
 
-  return { init, dispose }
+  return { init, dispose, flyTo, setLightTheme }
 }

@@ -33,8 +33,11 @@
         </button>
       </label>
       <p class="panel-tip">数据：2020 第七次全国人口普查</p>
+      <div v-if="flags.dayNightLighting" class="panel-light">
+        <h2>时间光照</h2>
+        <TimeLightPicker />
+      </div>
     </aside>
-
     <!-- 底部状态条 -->
     <footer class="ft">
       <span>14 地级市</span><i></i><span>飞线中心：南宁</span><i></i><span>Three.js · Vue3 · BLOOM</span>
@@ -45,10 +48,14 @@
 <script setup>
 import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useGuangxiScreen } from '@/composables/useGuangxiScreen'
+import { useAppStore } from '@/stores/app'
+import flags from '@/config/feature.flags'
+import TimeLightPicker from '@/components/TimeLightPicker.vue'
 
+const store = useAppStore()
 const canvasEl = ref(null)
 const labelEl = ref(null)
-const { init, dispose, setLayerVisible, setColorMode } = useGuangxiScreen()
+const { init, dispose, setLayerVisible, setColorMode, setLightTheme } = useGuangxiScreen()
 
 /** 图层开关状态：watch 后同步到 Three.js 对象 visible */
 const toggles = reactive({
@@ -89,9 +96,16 @@ onMounted(async () => {
   try {
     await init(canvasEl.value, labelEl.value)
     ready = true
+    // 大屏同步光照主题（与城市图共用 store.resolvedTheme）
+    if (flags.dayNightLighting) setLightTheme(store.resolvedTheme, { duration: 0 })
   } catch (err) {
     loadError.value = err?.message || '3D 场景初始化失败'
   }
+})
+
+// 用户切换光照主题 → 大屏场景 GSAP 1.5s 平滑过渡
+watch(() => store.resolvedTheme, (t) => {
+  if (ready && flags.dayNightLighting) setLightTheme(t)
 })
 
 onUnmounted(() => {
@@ -324,6 +338,16 @@ onUnmounted(() => {
   border-top: 1px dashed rgba(46, 230, 255, 0.25);
   font-size: 11px;
   color: rgba(159, 232, 255, 0.55);
+}
+
+.panel-light {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(46, 230, 255, 0.25);
+}
+
+.panel-light h2 {
+  margin-bottom: 8px;
 }
 
 /* —— 底部状态条 —— */

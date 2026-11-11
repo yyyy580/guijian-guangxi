@@ -25,7 +25,7 @@
         :key="a.id"
         class="spot-item"
         :style="{ '--city-color': city.color }"
-        @click="store.openAttraction(a)"
+        @click="pickAttraction(a)"
       >
         <i class="dot" :style="{ background: city.color, boxShadow: `0 0 8px ${city.color}` }"></i>
         <span class="name">{{ a.name }}</span>
@@ -41,16 +41,21 @@
         <h2 :style="{ color: city.color }">{{ city.fullName }}</h2>
         <p>{{ city.slogan }}</p>
       </div>
-      <p class="hint">拖动旋转 · 点击景点光柱，查看它的故事</p>
+      <div class="hud-right">
+        <TimeLightPicker />
+        <p class="hint">拖动旋转 · 点击景点光柱，查看它的故事</p>
+      </div>
     </header>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import { useCityMap3d } from '@/composables/useCityMap3d'
+import flags from '@/config/feature.flags'
+import TimeLightPicker from '@/components/TimeLightPicker.vue'
 
 const props = defineProps({
   city: { type: Object, required: true },
@@ -61,13 +66,22 @@ const labelEl = ref(null)
 let api = null
 const tooltip = reactive({ show: false, name: '', summary: '', x: 0, y: 0 })
 
+/** 点击景点：flyTransition 开 → 贝塞尔飞抵光柱上方再弹卡片；关 → 硬切原逻辑 */
+function pickAttraction(a) {
+  if (flags.flyTransition && api) {
+    api.flyTo(a.id, { onArrive: () => store.openAttraction(a) })
+  } else {
+    store.openAttraction(a)
+  }
+}
+
 onMounted(async () => {
   api = useCityMap3d()
   try {
     await api.init(stageRef.value, labelEl.value, {
       city: props.city,
       attractions: store.cityAttractions,
-      onPick: (a) => store.openAttraction(a),
+      onPick: pickAttraction,
       onHoverSpot: (info) => {
         tooltip.show = !!info
         if (info) {
@@ -78,10 +92,17 @@ onMounted(async () => {
         }
       },
     })
+    // 初始应用光照主题（auto=按本地时间；初始化 duration=0 立即到位）
+    if (flags.dayNightLighting) api.setLightTheme(store.resolvedTheme, { duration: 0 })
   } catch (err) {
     console.error('城市地图加载失败', err)
     ElMessage.error(err?.message || `${props.city.fullName}地图加载失败`)
   }
+})
+
+// 用户切换光照主题 → 3D 场景 GSAP 1.5s 平滑过渡
+watch(() => store.resolvedTheme, (t) => {
+  if (flags.dayNightLighting) api?.setLightTheme(t)
 })
 
 onBeforeUnmount(() => {
@@ -196,8 +217,15 @@ onBeforeUnmount(() => {
   letter-spacing: 2px;
 }
 
+.hud-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
 .hint {
-  margin-top: 14px;
+  margin-top: 4px;
   font-size: 12px;
   color: var(--text-dim);
   opacity: 0.8;

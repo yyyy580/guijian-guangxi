@@ -7,7 +7,8 @@ export default {
   // --- P0 地图 ---
   map3D: true,          // 3D 浮雕地图（Three.js：省图 + 四城地图 + 数据大屏）
   map2DFallback: true,  // 2D SVG 降级地图（答辩无 WebGL 时切换）
-
+  flyTransition: true,      // 景点飞行运镜：贝塞尔曲线相机飞行后再弹卡片（关=点击硬切原逻辑）
+  dayNightLighting: true,   // 时间光照系统：清晨/正午/黄昏/夜晚四主题 GSAP 1.5s 过渡（关=默认灯光）
   // --- P1 骨肉 ---
   voiceWelcome: true,   // hover/进入城市时欢迎语音"XX欢迎您"（speechSynthesis 本地方案）
   cityDrilldown: true,  // 城市下钻转场动画
