@@ -22,6 +22,7 @@ import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
 import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
 import { createLightingRig } from './useLighting'
+import { createStatsPanel } from './useStatsPanel'
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
 const DEPTH = 2.2    // 区县凸台厚度
@@ -29,6 +30,7 @@ const DEPTH = 2.2    // 区县凸台厚度
 export function useCityMap3d() {
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
   let mapRoot = null
+  let statsPanel = null // dev-only 性能面板（FPS/draw calls）
   let lightingRig = null // 时间光照装置（applyTheme GSAP 过渡）
   let flyTween = null    // 景点飞行运镜（进行中时新点击先打断）
   const layers = {}        // { reflection, ringFx, ripple, beams, particles }
@@ -346,6 +348,7 @@ export function useCityMap3d() {
     controls.update()
     composer.render()
     labelRenderer?.render(scene, camera)
+    statsPanel?.update(renderer)
     rafId = requestAnimationFrame(() => animate(clock))
   }
 
@@ -363,6 +366,7 @@ export function useCityMap3d() {
     const project = makeProjector(geojson)
     const w = container.clientWidth || window.innerWidth
     const h = container.clientHeight || window.innerHeight
+    statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
     scene.background = new THREE.Color('#03101e')
@@ -533,6 +537,8 @@ export function useCityMap3d() {
   function dispose(container, labelEl) {
     cancelAnimationFrame(rafId)
     rafId = 0
+    statsPanel?.dispose()
+    statsPanel = null
     flyTween?.kill()
     flyTween = null
     lightingRig?.dispose()

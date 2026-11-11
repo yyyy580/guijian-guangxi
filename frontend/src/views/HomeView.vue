@@ -6,7 +6,12 @@
          坑：CityMap 不能用 v-else 兜底——boot 期间前两分支皆假时它会被
          带 currentCity=null 渲染出 null.id，必须显式 v-else-if 守卫 -->
     <Transition name="drill" mode="out-in">
-      <ThreeMapStage v-if="!store.currentCity && !booting" key="province" @drill="onDrill" />
+      <ThreeMapStage
+        v-if="!store.currentCity && !dataBoot"
+        key="province"
+        @drill="onDrill"
+        @ready="provinceReady = true"
+      />
       <AttractionView
         v-else-if="store.currentAttraction"
         :key="store.currentAttraction.id"
@@ -17,18 +22,19 @@
     <!-- 全局知识问答浮窗（不随视图切换销毁，会话保留） -->
     <ChatPanel v-if="flags.ragChat" />
 
-    <!-- 首屏启动遮罩：四城九景数据就绪前盖住空白，避免地图闪断 -->
+    <!-- 首屏启动遮罩：四城九景数据 + 省图 3D 初始化任一未就绪即盖住空白，
+         loading 文案分两阶段（数据装载 → 场景构建），避免地图闪断 -->
     <Transition name="boot-fade">
       <div v-if="booting" class="boot-overlay">
         <div class="boot-ring"></div>
-        <p class="boot-text">桂见广西 · 正在唤醒四城九景</p>
+        <p class="boot-text">{{ dataBoot ? '桂见广西 · 正在唤醒四城九景' : '桂见广西 · 正在构建 3D 地图' }}</p>
       </div>
     </Transition>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import ThreeMapStage from '@/components/ThreeMapStage.vue'
 import CityMap from '@/components/CityMap.vue'
 import AttractionView from '@/components/AttractionView.vue'
@@ -39,8 +45,14 @@ import { welcomeOnce } from '@/composables/useVoice'
 
 const store = useAppStore()
 
-/** 城市清单与九景详情任一未就绪即视为启动中 */
-const booting = computed(() => !store.cities.length || !Object.keys(store.attractions).length)
+/** 省图 3D 场景就绪信号（ThreeMapStage init 完成 emit ready） */
+const provinceReady = ref(false)
+
+/** 四城九景数据就绪信号 */
+const dataBoot = computed(() => !store.cities.length || !Object.keys(store.attractions).length)
+
+/** 首屏 loading：数据 + 省图场景任一未就绪即显示（两阶段文案） */
+const booting = computed(() => dataBoot.value || (!store.currentCity && !provinceReady.value))
 
 if (import.meta.env.DEV) {
   // 调试入口：无头测试可直接操纵 store 验证视图流转（与 __cityChart 同款约定）

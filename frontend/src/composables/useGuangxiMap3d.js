@@ -23,6 +23,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
+import { createStatsPanel } from './useStatsPanel'
 
 const GEO_URL = '/geo/450000_full.json'
 const MAP_SIZE = 100      // 地图平面尺寸（世界单位）
@@ -180,6 +181,7 @@ export function normalizeRingWinding(geojson) {
 export function useGuangxiMap3d() {
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
   let mapRoot = null
+  let statsPanel = null // dev-only 性能面板（FPS/draw calls）
   const layers = {}          // { ringFx, ripple, beams, flights, particles }
   const flowTextures = []
   const rippleRings = []
@@ -568,6 +570,7 @@ export function useGuangxiMap3d() {
     controls.update()
     composer.render()
     labelRenderer?.render(scene, camera)
+    statsPanel?.update(renderer)
     rafId = requestAnimationFrame(() => animate(clock))
   }
 
@@ -586,6 +589,7 @@ export function useGuangxiMap3d() {
     const project = makeProjector(geojson)
     const w = container.clientWidth || window.innerWidth
     const h = container.clientHeight || window.innerHeight
+    statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
     scene.background = new THREE.Color('#03101e')
@@ -675,6 +679,8 @@ export function useGuangxiMap3d() {
   function dispose(container, labelEl) {
     cancelAnimationFrame(rafId)
     rafId = 0
+    statsPanel?.dispose()
+    statsPanel = null
     gsap.killTweensOf(camera?.position ?? {})
     gsap.killTweensOf(mapRoot?.scale ?? {})
     controls?.dispose()

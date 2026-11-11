@@ -78,7 +78,7 @@ const stageRef = ref(null)
 const labelEl = ref(null)
 const store = useAppStore()
 const router = useRouter()
-const emit = defineEmits(['drill'])
+const emit = defineEmits(['drill', 'ready'])
 const tooltip = reactive({ show: false, name: '', x: 0, y: 0, isFour: false })
 let api = null
 let introTl = null
@@ -124,8 +124,10 @@ onMounted(async () => {
       },
     })
     introPlayed = true
+    emit('ready') // 3D 场景初始化完成：HomeView 撤销 loading 占位
   } catch (err) {
     ElMessage.error(err?.message || '3D 地图初始化失败')
+    emit('ready') // 失败也放行，避免遮罩卡死（错误信息已 toast）
   }
 })
 
