@@ -91,6 +91,155 @@ export function welcomeOnce(city) {
   speak(city.welcome)
 }
 
+// ---------- 讲解员语音队列（边说边播）----------
+
+const ttsQueue = [] // {text, blobPromise, failed}
+let ttsPumping = false
+let ttsCurrent = null
+let ttsGeneration = 0 // 代数：clearTtsQueue 后旧代泵任务与播放全部作废
+let onFirstPlayCb = null
+let firstSoundFired = false
+
+/** 语音队列是否繁忙（正在播放或有待播句子） */
+export function isTtsBusy() {
+  return ttsPumping || ttsQueue.length > 0
+}
+
+/** 是否已有句子进入语音队列（后端 sentence 事件可达性判断用） */
+export function ttsQueueActive() {
+  return ttsQueue.length > 0
+}
+
+/**
+ * 入队一句并立即预取音频（入队即合成，轮到播放时通常已就绪，句间几乎零等待）。
+ * 顺序播放由泵保证，绝不重叠；每句合成失败自动回退浏览器本地合成，永不哑火。
+ * @param {Object} opts.onPlay 全局首次真正出声时回调一次（首声延迟指标用）
+ */
+export function enqueueTtsSentence(text, opts = {}) {
+  if (!text || !text.trim()) return
+  if (opts.onPlay) onFirstPlayCb = opts.onPlay
+  const item = { text: text.trim(), blobPromise: null, failed: false }
+  item.blobPromise = fetch('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: item.text }),
+  })
+    .then((res) => {
+      if (!res.ok) throw new Error(`TTS(${res.status})`)
+      return res.blob()
+    })
+    .catch(() => {
+      item.failed = true // 标记失败，泵播放该项时走本地兜底
+      return null
+    })
+  ttsQueue.push(item)
+  pumpTts(ttsGeneration)
+}
+
+/** 泵：串行取队头播放；播放完成/失败后再取下一句，保证不重叠 */
+function pumpTts(gen) {
+  if (ttsPumping) return
+  const item = ttsQueue[0]
+  if (!item) {
+    ttsPumping = false
+    return
+  }
+  ttsPumping = true
+  playTtsItem(item, gen, () => {
+    if (gen !== ttsGeneration) return // 已被清空打断，泵终止
+    ttsQueue.shift()
+    ttsPumping = false
+    pumpTts(gen)
+  })
+}
+
+async function playTtsItem(item, gen, done) {
+  let blob = null
+  try {
+    blob = await item.blobPromise
+  } catch {
+    blob = null
+  }
+  if (gen !== ttsGeneration) return done()
+  if (item.failed || !blob) {
+    fallbackLocal(item.text, done)
+    return
+  }
+  let audio = null
+  try {
+    audio = new Audio(URL.createObjectURL(blob))
+    ttsCurrent = audio
+    audio.onended = () => {
+      cleanupTtsAudio(audio)
+      done()
+    }
+    audio.onerror = () => {
+      cleanupTtsAudio(audio)
+      fallbackLocal(item.text, done)
+    }
+    await audio.play()
+    if (!firstSoundFired) {
+      firstSoundFired = true
+      onFirstPlayCb?.()
+    }
+  } catch {
+    cleanupTtsAudio(audio)
+    fallbackLocal(item.text, done)
+  }
+}
+
+/** 单句本地合成兜底：不 cancel（保队列顺序），读完继续泵 */
+function fallbackLocal(text, done) {
+  if (!('speechSynthesis' in window)) {
+    done()
+    return
+  }
+  try {
+    const utter = new SpeechSynthesisUtterance(text)
+    utter.lang = 'zh-CN'
+    utter.rate = 1.05
+    const v = pickBestVoice()
+    if (v) utter.voice = v
+    utter.onend = () => {
+      if (!firstSoundFired) {
+        firstSoundFired = true
+        onFirstPlayCb?.()
+      }
+      done()
+    }
+    utter.onerror = () => done()
+    speechSynthesis.speak(utter)
+  } catch {
+    done()
+  }
+}
+
+function cleanupTtsAudio(audio) {
+  if (!audio) return
+  audio.onended = null
+  audio.onerror = null
+  audio.pause()
+  if (audio.src) URL.revokeObjectURL(audio.src)
+  if (ttsCurrent === audio) ttsCurrent = null
+}
+
+/**
+ * 清空语音队列并打断当前播放（用户点停止 / 切换景点 / 开始新讲解时调用）。
+ * 代数自增使旧泵任务全部作废，任何在途音频立即暂停——旧语音不会拖到新场景。
+ */
+export function clearTtsQueue() {
+  ttsGeneration++
+  ttsQueue.length = 0
+  if (ttsCurrent) {
+    cleanupTtsAudio(ttsCurrent)
+    ttsCurrent = null
+  }
+  ttsPumping = false
+  stopSpeaking()
+  firstSoundFired = false
+  onFirstPlayCb = null
+}
+
 // ---------- 语音输入（SpeechRecognition，Chrome/Edge）----------
 
 /** 浏览器是否支持语音识别（Chrome/Edge 提供 webkit 前缀实现，Firefox/Safari 不支持） */

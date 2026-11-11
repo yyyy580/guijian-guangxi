@@ -3,8 +3,8 @@
     <div class="n-head">
       <span class="n-avatar">桂桂</span>
       <span class="n-title">AI 讲解员</span>
-      <button class="n-btn" :class="{ stop: playing || loading || synthesizing }" @click="toggle">
-        {{ loading ? '准备中…' : synthesizing ? '合成语音中…' : playing ? '停止讲解' : '开始讲解' }}
+      <button class="n-btn" :class="{ stop: playing || loading }" @click="toggle">
+        {{ loading ? '准备中…' : playing ? '停止讲解' : '开始讲解' }}
       </button>
     </div>
     <p class="n-subtitle" :class="{ live: loading || playing }">
@@ -14,23 +14,21 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { narrateStream } from '@/api/ai'
-import { speakFull, stopSpeaking } from '@/composables/useVoice'
+import { speakFull, stopSpeaking, enqueueTtsSentence, clearTtsQueue, ttsQueueActive } from '@/composables/useVoice'
 
 const store = useAppStore()
 const attractionId = computed(() => store.currentAttraction?.id)
 
 const subtitle = ref('')
-const playing = ref(false)      // 有声播放中（真 TTS 或本地兜底）
-const loading = ref(false)      // 讲解词流式生成中
-const synthesizing = ref(false) // 真 TTS 音频合成中
+const playing = ref(false) // 有声播放中（真 TTS 队列或本地兜底）
+const loading = ref(false) // 讲解词流式生成中
 let controller = null
-let audioEl = null
 
 function toggle() {
-  playing.value || loading.value || synthesizing.value ? stop() : start()
+  playing.value || loading.value ? stop() : start()
 }
 
 // 与语音输入互斥：用户开始语音提问时（gx:stt-start），停止讲解音频播放，避免回声
@@ -44,10 +42,26 @@ function start() {
   const ctrl = new AbortController()
   controller = ctrl
   loading.value = true
-  // 讲解词流式上字幕；语音等全量文本就绪后交真 TTS，音色与节奏远胜本地合成
+  // 首字延迟指标：请求发起 → 首句到达 → 首声播放（console 输出，答辩展示优化效果）
+  const t0 = performance.now()
+  let firstSentenceAt = 0
+  let firstSoundDone = false
+  const markFirstSound = () => {
+    if (firstSoundDone) return
+    firstSoundDone = true
+    console.log(`[讲解员] 首声延迟 ${Math.round(performance.now() - t0)}ms（请求→实际出声）`)
+  }
+  // 讲解词流式上字幕（delta）；sentence 事件按句投喂 TTS 队列，边说边播、首句不等全文
   narrateStream({ attractionId: attractionId.value }, (msg) => {
     if (msg.type === 'delta') {
       subtitle.value += msg.text
+    } else if (msg.type === 'sentence') {
+      if (!firstSentenceAt) {
+        firstSentenceAt = performance.now()
+        console.log(`[讲解员] 首句延迟 ${Math.round(firstSentenceAt - t0)}ms（请求→首句生成完）`)
+      }
+      enqueueTtsSentence(msg.text, { onPlay: markFirstSound })
+      playing.value = true // 队列开始出声
     } else if (msg.type === 'error') {
       subtitle.value += msg.message || '讲解服务暂时不可用'
     }
@@ -58,65 +72,26 @@ function start() {
     .finally(() => {
       if (ctrl.signal.aborted) return
       loading.value = false
-      const text = subtitle.value.trim()
-      if (text) synthesizeAndPlay(text, ctrl.signal)
+      // 兜底：后端无 sentence 事件（旧响应/异常）时队列从未启动，整段本地合成，永不哑火
+      if (!subtitle.value.trim()) return
+      if (!ttsQueueActive()) speakFull(subtitle.value.trim(), () => { playing.value = false })
     })
 }
 
-/** 真 TTS 优先：整段文本取回音频直接播放；任何失败自动回退本地 speechSynthesis，永不哑火 */
-async function synthesizeAndPlay(text, signal) {
-  synthesizing.value = true
-  let audio = null
-  try {
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-      signal,
-    })
-    if (!res.ok) throw new Error(`TTS(${res.status})`)
-    const blob = await res.blob()
-    if (signal.aborted) return
-    audio = new Audio(URL.createObjectURL(blob))
-    await audio.play() // 页面已有用户点击（粘性激活），可正常出声
-  } catch (err) {
-    if (err?.name === 'AbortError') return // 用户已停止，不再兜底出声
-    audio?.pause()
-    if (audio) URL.revokeObjectURL(audio.src)
-    audio = null
-    synthesizing.value = false
-    playing.value = true
-    speakFull(text, () => {
-      playing.value = false
-    })
-    return
-  }
-  audioEl = audio
-  audio.onended = () => {
-    playing.value = false
-    cleanupAudio()
-  }
-  synthesizing.value = false
-  playing.value = true
-}
-
-function cleanupAudio() {
-  audioEl?.pause()
-  if (audioEl) URL.revokeObjectURL(audioEl.src)
-  audioEl = null
-}
-
+/** 停止讲解：中止生成流 + 清空语音队列（在途音频立即暂停）+ 停本地兜底朗读 */
 function stop() {
   controller?.abort()
   controller = null
-  cleanupAudio()
+  clearTtsQueue()
   stopSpeaking()
   loading.value = false
-  synthesizing.value = false
   playing.value = false
 }
 
 onUnmounted(stop)
+
+/** 切换景点：旧讲解立即停止、语音队列立即清空，新景点从零开始 */
+watch(attractionId, () => stop())
 </script>
 
 <style scoped>

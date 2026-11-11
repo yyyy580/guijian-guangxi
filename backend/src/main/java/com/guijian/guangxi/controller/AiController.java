@@ -253,13 +253,91 @@ public class AiController {
 
         String system = """
                 你是《桂见广西》的 AI 讲解员"桂桂"。请依据景点资料写一段 260~320 字的口播讲解词：
-                - 第一句欢迎语并点出景点名；
+                - 第一句必须是 15 字以内的吸睛开场白，直接点出景点名，以句号结尾，让语音尽快开口；
                 - 按"景—史—情"推进，有机融合地理、传说、历史、风物素材；
+                - 多用句号断句，每句 20~40 字，便于逐句语音合成；
                 - 口语化、短句，适合语音朗读；结尾一句引导游客身临其境。
                 只使用资料中的信息，严禁编造。
                 """;
-        stream(emitter, List.of(ChatMessage.system(system), ChatMessage.user("景点资料：\n" + raw)), null, null, null);
+        narrateStreamWithSentences(emitter, List.of(ChatMessage.system(system), ChatMessage.user("景点资料：\n" + raw)));
         return emitter;
+    }
+
+    /**
+     * 讲解员专用流：delta 照常推送（字幕流式渲染），同时按句末标点切句推送 sentence 事件——
+     * 前端每收到一句立即投喂 TTS，实现"边说边播"，首句不等全文生成。
+     */
+    private void narrateStreamWithSentences(SseEmitter emitter, List<ChatMessage> messages) {
+        SSE_EXECUTOR.execute(() -> {
+            AtomicBoolean done = new AtomicBoolean(false);
+            AtomicBoolean gotDelta = new AtomicBoolean(false);
+            Runnable finish = () -> {
+                if (done.compareAndSet(false, true)) {
+                    send(emitter, Map.of("type", "done"));
+                    emitter.complete();
+                }
+            };
+            emitter.onTimeout(finish);
+            emitter.onError(e -> done.set(true));
+            try {
+                StringBuilder sentenceBuf = new StringBuilder();
+                llm.chatStream(messages, new LlmAdapter.StreamHandler() {
+                    @Override
+                    public void onDelta(String delta) {
+                        gotDelta.set(true);
+                        send(emitter, Map.of("type", "delta", "text", delta));
+                        // 句子缓冲：凑满一句（句末标点）即推送
+                        sentenceBuf.append(delta);
+                        String sentence;
+                        while ((sentence = pollSentence(sentenceBuf)) != null) {
+                            send(emitter, Map.of("type", "sentence", "text", sentence));
+                        }
+                    }
+
+                    @Override
+                    public void onComplete() {
+                        // 收尾：缓冲里最后一句（无句末标点收尾）也要推送
+                        if (sentenceBuf.length() > 0) {
+                            send(emitter, Map.of("type", "sentence", "text", sentenceBuf.toString()));
+                            sentenceBuf.setLength(0);
+                        }
+                        if (!gotDelta.get()) {
+                            send(emitter, Map.of("type", "error", "message",
+                                    "AI 返回了空回答：请检查 API Key 与模型配置"));
+                        }
+                        finish.run();
+                    }
+
+                    @Override
+                    public void onError(Throwable t) {
+                        log.warn("讲解词流式失败", t);
+                        send(emitter, Map.of("type", "error", "message", friendly(t)));
+                        finish.run();
+                    }
+                });
+            } catch (Exception e) {
+                log.warn("SSE 处理异常", e);
+                finish.run();
+            }
+        });
+    }
+
+    /** 从缓冲切出一个完整句子（句末标点：。！？；换行，或连续省略号）；不足一句返回 null */
+    private String pollSentence(StringBuilder buf) {
+        for (int i = 0; i < buf.length(); i++) {
+            char c = buf.charAt(i);
+            if (c == '。' || c == '！' || c == '？' || c == '；' || c == '\n') {
+                String s = buf.substring(0, i + 1);
+                buf.delete(0, i + 1);
+                return s;
+            }
+            if (c == '…' && i > 0 && buf.charAt(i - 1) == '…') {
+                String s = buf.substring(0, i + 1);
+                buf.delete(0, i + 1);
+                return s;
+            }
+        }
+        return null;
     }
 
     @PostMapping("/vision")
