@@ -60,6 +60,16 @@
         <footer class="p-foot">
           <button class="p-cam" title="拍照识景" @click="fileEl?.click()">📷</button>
           <input ref="fileEl" type="file" accept="image/*" hidden @change="onPickImage" />
+          <button
+            v-if="flags.sttInput"
+            class="p-mic"
+            :class="{ listening: micState === 'listening' }"
+            :disabled="!sttOk"
+            :title="sttOk ? (micState === 'listening' ? '停止录音' : '语音提问') : '当前浏览器不支持语音识别，请使用文字输入'"
+            @click="toggleMic"
+          >
+            {{ micState === 'listening' ? '⏺' : '🎙️' }}
+          </button>
           <input
             v-model="draft"
             class="p-input"
@@ -78,19 +88,26 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { useAppStore } from '@/stores/app'
+import flags from '@/config/feature.flags'
 import { chatStream, planStream, seeImage, ensureSession } from '@/api/ai'
+import { startListening, sttSupported } from '@/composables/useVoice'
 
 const store = useAppStore()
 
 const open = ref(false)
 const draft = ref('')
-const messages = ref([]) // {role:'user'|'assistant', text, image?, sources?, plan?}
+const messages = ref([]) // {role:'user'|'assistant', text, image?, sources?, plan?, tools?}
 const streaming = ref(false)
 const thinking = ref(false)
 const listEl = ref(null)
 const fileEl = ref(null)
 let controller = null
 let sessionId = ''
+
+// 语音输入（sttInput 开关 + 浏览器能力检测，不支持时按钮置灰优雅降级）
+const micState = ref('idle') // idle | listening
+const sttOk = computed(() => flags.sttInput && sttSupported())
+let sttCtl = null
 
 const quickQuestions = [
   '百色起义是谁领导的？',
@@ -99,9 +116,10 @@ const quickQuestions = [
   '帮我规划3天红色主题行程',
 ]
 
-const placeholder = computed(() =>
-  store.currentAttraction ? `关于${store.currentAttraction.name}，想问点什么？` : '想了解广西的什么？',
-)
+const placeholder = computed(() => {
+  if (micState.value === 'listening') return '正在聆听，请说话…'
+  return store.currentAttraction ? `关于${store.currentAttraction.name}，想问点什么？` : '想了解广西的什么？'
+})
 
 watch(messages, scrollToBottom, { deep: true })
 watch(thinking, scrollToBottom)
@@ -126,6 +144,44 @@ async function ask(q) {
 
 function send() {
   ask(draft.value)
+}
+
+/**
+ * 语音提问：点击开始录音，识别文字实时填入输入框；断句得到最终文本后自动发送。
+ * 识别失败/不支持/权限拒绝时给出提示消息，不影响文字输入主流程。
+ * 启动识别会触发 useVoice 的 TTS 互斥（停止讲解音频，避免回声）。
+ */
+function toggleMic() {
+  if (micState.value === 'listening') {
+    sttCtl?.stop()
+    return
+  }
+  if (streaming.value) return
+  sttCtl = startListening({
+    onText: (t) => {
+      draft.value = t // 识别文字实时回显输入框
+    },
+    onDone: (finalText) => {
+      micState.value = 'idle'
+      sttCtl = null
+      const q = (finalText || draft.value || '').trim()
+      draft.value = ''
+      if (q) ask(q) // 确认后自动发送，形成"语音问 → SSE 答"闭环
+    },
+    onError: (code) => {
+      const tips = {
+        'not-allowed': '麦克风权限被拒绝，请使用文字输入',
+        'no-speech': '没有听清，请再试一次或使用文字输入',
+        network: '语音识别服务不可用，请使用文字输入',
+        unsupported: '当前浏览器不支持语音识别，请使用文字输入',
+      }
+      messages.value.push({
+        role: 'assistant',
+        text: tips[code] || '语音识别失败，请使用文字输入',
+      })
+    },
+  })
+  if (sttCtl) micState.value = 'listening'
 }
 
 /** 轻量行程意图识别：
@@ -267,6 +323,9 @@ function close() {
   controller?.abort()
   controller = null
   streaming.value = false
+  sttCtl?.stop() // 关面板同时停止录音，避免后台持续拾音
+  sttCtl = null
+  micState.value = 'idle'
   open.value = false
 }
 </script>
@@ -618,6 +677,44 @@ function close() {
 
 .p-cam:hover {
   border-color: var(--accent);
+}
+
+/* 语音提问按钮：录音中红点脉动 */
+.p-mic {
+  flex: none;
+  width: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  background: rgba(125, 211, 252, 0.06);
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.p-mic:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.p-mic:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.p-mic.listening {
+  border-color: rgba(230, 57, 70, 0.8);
+  background: rgba(230, 57, 70, 0.12);
+  animation: micPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes micPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.35);
+  }
+
+  50% {
+    box-shadow: 0 0 0 6px rgba(230, 57, 70, 0.12);
+  }
 }
 
 .p-input {

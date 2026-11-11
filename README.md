@@ -28,6 +28,7 @@ guijian-guangxi/
 │               ├─ 三级整页下钻：广西浮雕省图 → 城市区县地图（区县凸台/景点光柱）→ 景点详情
 │               ├─ 数据大屏 /screen（挤出地图 + 人口光柱 + 飞线 + CSS2D 标牌）
 │               ├─ SSE 流式问答与讲解（字幕只增不减，语音逐句投喂）
+│               ├─ 语音交互闭环：麦克风语音提问（Web Speech API 本地识别）+ TTS 语音回答，自动互斥防回声
 │               └─ feature.flags 功能开关（任何不稳定功能一键隐藏，作品照样完整）
 ├─ backend/     Spring Boot 3 + Java 虚拟线程
 │               ├─ AI 适配器模式：provider=stub/zhipu 环境变量一键切换，供应商可整体替换

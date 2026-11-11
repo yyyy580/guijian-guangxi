@@ -14,7 +14,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { narrateStream } from '@/api/ai'
 import { speakFull, stopSpeaking } from '@/composables/useVoice'
@@ -32,6 +32,10 @@ let audioEl = null
 function toggle() {
   playing.value || loading.value || synthesizing.value ? stop() : start()
 }
+
+// 与语音输入互斥：用户开始语音提问时（gx:stt-start），停止讲解音频播放，避免回声
+onMounted(() => window.addEventListener('gx:stt-start', stop))
+onUnmounted(() => window.removeEventListener('gx:stt-start', stop))
 
 function start() {
   if (!attractionId.value) return
