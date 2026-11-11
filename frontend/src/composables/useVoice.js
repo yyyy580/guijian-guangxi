@@ -98,6 +98,7 @@ let ttsPumping = false
 let ttsCurrent = null
 let ttsGeneration = 0 // 代数：clearTtsQueue 后旧代泵任务与播放全部作废
 let onFirstPlayCb = null
+let onAllPlayedCb = null
 let firstSoundFired = false
 
 /** 语音队列是否繁忙（正在播放或有待播句子） */
@@ -113,11 +114,13 @@ export function ttsQueueActive() {
 /**
  * 入队一句并立即预取音频（入队即合成，轮到播放时通常已就绪，句间几乎零等待）。
  * 顺序播放由泵保证，绝不重叠；每句合成失败自动回退浏览器本地合成，永不哑火。
- * @param {Object} opts.onPlay 全局首次真正出声时回调一次（首声延迟指标用）
+ * @param {Object} opts.onPlay     全局首次真正出声时回调一次（首声延迟指标用）
+ * @param {Object} opts.onAllPlayed 队列全部播完时回调（讲解按钮状态复位用）
  */
 export function enqueueTtsSentence(text, opts = {}) {
   if (!text || !text.trim()) return
   if (opts.onPlay) onFirstPlayCb = opts.onPlay
+  if (opts.onAllPlayed) onAllPlayedCb = opts.onAllPlayed
   const item = { text: text.trim(), blobPromise: null, failed: false }
   item.blobPromise = fetch('/api/tts', {
     method: 'POST',
@@ -149,6 +152,7 @@ function pumpTts(gen) {
     if (gen !== ttsGeneration) return // 已被清空打断，泵终止
     ttsQueue.shift()
     ttsPumping = false
+    if (!ttsQueue.length) onAllPlayedCb?.() // 全部播完：通知调用方复位播放状态
     pumpTts(gen)
   })
 }
@@ -238,6 +242,7 @@ export function clearTtsQueue() {
   stopSpeaking()
   firstSoundFired = false
   onFirstPlayCb = null
+  onAllPlayedCb = null
 }
 
 // ---------- 语音输入（SpeechRecognition，Chrome/Edge）----------

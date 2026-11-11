@@ -60,7 +60,10 @@ function start() {
         firstSentenceAt = performance.now()
         console.log(`[讲解员] 首句延迟 ${Math.round(firstSentenceAt - t0)}ms（请求→首句生成完）`)
       }
-      enqueueTtsSentence(msg.text, { onPlay: markFirstSound })
+      enqueueTtsSentence(msg.text, {
+        onPlay: markFirstSound,
+        onAllPlayed: () => { playing.value = false }, // 队列自然播完：按钮复位为"开始讲解"
+      })
       playing.value = true // 队列开始出声
     } else if (msg.type === 'error') {
       subtitle.value += msg.message || '讲解服务暂时不可用'
