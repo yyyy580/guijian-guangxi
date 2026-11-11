@@ -21,6 +21,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
 import { createStatsPanel } from './useStatsPanel'
@@ -32,14 +33,34 @@ const DEPTH_CITY = 5      // 四城高台厚度（层级语言与旧版一致：
 const INTRO_ORDER = ['百色', '桂林', '南宁', '北海'] // 开卷拔起顺序（用户定稿）
 const INTRO_STEP = 2      // 每城间隔（秒）
 
+/** mergeGeometries 前置处理：ExtrudeGeometry 本身 non-indexed，避免 toNonIndexed 警告 */
+const toNI = (g) => (g.index ? g.toNonIndexed() : g)
+
+/** 按 ExtrudeGeometry 的 materialIndex 分组拆分（0=盖面 1=侧壁），供合批合并 */
+function splitExtrudeByGroupsShared(geo) {
+  const pos = geo.attributes.position.array
+  const nor = geo.attributes.normal.array
+  const uv = geo.attributes.uv.array
+  return geo.groups.map((gr) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(gr.start * 3, (gr.start + gr.count) * 3), 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(gr.start * 3, (gr.start + gr.count) * 3), 3))
+    g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(gr.start * 2, (gr.start + gr.count) * 2), 2))
+    return { geo: g, mi: gr.materialIndex }
+  })
+}
+
 // ---------- 画布纹理工厂（零外部资源） ----------
 
 /** 程序化地形贴图：深青蓝基底 + 大块明暗地貌斑 + 细噪点，模拟卫星影像质感。
  * 用户反馈首版青绿感偏重：基底从绿相 #0f4a44 收敛为蓝相 #0c3947，
  * 亮斑/噪点同步去绿转青，整体明度压低一档。
+ * 性能：分辨率 512→384（GPU 内存 -44%，平铺地貌观感无差异——贴图放大 0.02x 弱细节不可见）。
+ * 说明：全部 3D 纹理均为 Canvas 程序化生成（零外部图片资源），无需 webp/ktx2 压缩流程；
+ * 实拍照片（景点大图）位于 AttractionView 懒加载链路，不在 3D 场景内。
  * （export：城市地图 useCityMap3d 复用同一套视觉语言） */
 export function makeTerrainTexture({ base = '#0c3947' } = {}) {
-  const S = 512
+  const S = 384
   const c = document.createElement('canvas')
   c.width = c.height = S
   const g = c.getContext('2d')
@@ -182,12 +203,14 @@ export function useGuangxiMap3d() {
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
   let mapRoot = null
   let statsPanel = null // dev-only 性能面板（FPS/draw calls）
+  let introTlRef = null // 开卷动画 timeline 引用（thenable 陷阱：绝不放进 init 的返回链）
   const layers = {}          // { ringFx, ripple, beams, flights, particles }
   const flowTextures = []
   const rippleRings = []
   const spinLoops = []       // 旋转部件：刻度环 / 亮弧
   const cityPicks = []       // 射线拾取登记：{ mesh, name, city|null }
   const cityGroups = {}      // 开卷动画：按城市名索引凸台组
+  let plainPickMesh = null   // 普通 10 市合并网格（拾取经 plainRanges 落段查市名）
   const labelObjects = []    // CSS2D 省名标签
   let hoverMesh = null
   let hoverName = null       // hover 高亮按城市名整组切换（多 polygon 城市避免残留）
@@ -221,7 +244,18 @@ export function useGuangxiMap3d() {
     return shape
   }
 
+  /** 环坐标抽稀（LOD 低档）：每 stride 个点保留 1 个，首尾点必留（环闭合不受影响） */
+  function simplifyRing(ring, stride) {
+    if (stride <= 1 || ring.length < 8) return ring
+    const kept = ring.filter((_, i) => i % stride === 0 || i === ring.length - 1)
+    return kept
+  }
+
   // ---------- 14 市挤出凸台：地形纹理顶面 + 发光侧壁 + 亮青描边 ----------
+  // 性能设计（低端机流畅）：
+  //   1. 每市 THREE.LOD 两档：近距离高档全量坐标；远距 >130 低档环坐标抽稀（省 50% 顶点）
+  //   2. 挤出几何 mergeVertices 去冗余顶点（dev 控制台输出合并前后对比）
+  //   3. 描边 EdgesGeometry 全省合并为 1 个 LineSegments（原来每市 1 条 → 25+ draw call）
   function buildMap(geojson, project, cities) {
     mapRoot = new THREE.Group()
     mapRoot.rotation.x = -Math.PI / 2 // 局部 z 轴 = 世界高度轴
@@ -237,6 +271,13 @@ export function useGuangxiMap3d() {
     }))
     const sidePlain = reg(makeSideMaterial(DEPTH_PLAIN))
     const sideCity = reg(makeSideMaterial(DEPTH_CITY))
+
+    const edgeGeos = []     // 全省描边合并（1 个 LineSegments）
+    const plainTopParts = []    // 其余 10 市顶面合并（同材质 plainTop → 1 draw call）
+    const plainSideParts = []   // 其余 10 市侧壁合并（共享 sidePlain）
+    const plainRanges = []      // 合并后市名拾取映射：{ start, end, name }（hit.faceIndex 落段查表，单位=三角形序号）
+    let plainTriCursor = 0
+    const vertStats = { before: 0, after: 0 } // mergeVertices 前后顶点统计（dev 输出）
 
     geojson.features.forEach((f) => {
       const name = (f.properties.name || '').replace('市', '')
@@ -256,25 +297,91 @@ export function useGuangxiMap3d() {
           }))
         : plainTop
 
-      polys.forEach((poly) => {
-        const geo = reg(new THREE.ExtrudeGeometry(polygonToShape(poly, project), {
-          depth, bevelEnabled: false,
-        }))
-        const mesh = new THREE.Mesh(geo, [topMat, isFour ? sideCity : sidePlain])
-        mesh.userData.pick = { name, city }
-        group.add(mesh)
-        cityPicks.push({ mesh, name, city })
+      // LOD 两档几何：近距高档全量坐标；远距低档环坐标抽稀 stride=2（仅四城高台，需保留开卷动画与精确拾取）
+      // 其余 10 市无动画需求 → 直接合并进 plainTopParts/plainSideParts（合计仅 2 draw call）
+      const buildGeo = (stride) => {
+        const parts = []
+        polys.forEach((poly) => {
+          const ring = stride > 1 ? poly.map((r) => simplifyRing(r, stride)) : poly
+          parts.push(new THREE.ExtrudeGeometry(polygonToShape(ring, project), {
+            depth, bevelEnabled: false,
+          }))
+        })
+        const raw = parts.length === 1 ? parts[0] : mergeGeometries(parts.map(toNI), false)
+        parts.forEach((g) => g !== raw && g.dispose())
+        vertStats.before += raw.attributes.position.count
+        const merged = mergeVertices(raw)
+        vertStats.after += merged.attributes.position.count
+        raw.dispose()
+        return merged
+      }
 
-        const edges = new THREE.LineSegments(
-          reg(new THREE.EdgesGeometry(geo, 30)),
-          reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#bff4ff'), transparent: true, opacity: 0.85 })),
-        )
-        group.add(edges)
+      if (isFour) {
+        const lod = new THREE.LOD()
+        lod.addLevel(new THREE.Mesh(reg(buildGeo(1)), [topMat, sideCity]), 0)
+        lod.addLevel(new THREE.Mesh(reg(buildGeo(2)), [topMat, sideCity]), 130)
+
+        lod.userData.pick = { name, city }
+        group.add(lod)
+        cityPicks.push({ mesh: lod, name, city, mat: topMat }) // mat：hover 提亮直接改共享材质
+      } else {
+        // 普通市：合并渲染；拾取经 plainRanges 按 hit.faceIndex 落段查市名
+        polys.forEach((poly) => {
+          const raw = new THREE.ExtrudeGeometry(polygonToShape(poly, project), { depth, bevelEnabled: false })
+          splitExtrudeByGroupsShared(raw).forEach(({ geo, mi }) => {
+            const dedup = mergeVertices(geo) // indexed 化，faceIndex 与合并顺序一致
+            geo.dispose()
+            if (mi === 0) {
+              const tris = dedup.index ? dedup.index.count / 3 : dedup.attributes.position.count / 3
+              plainRanges.push({ start: plainTriCursor, end: plainTriCursor + tris, name })
+              plainTriCursor += tris
+              plainTopParts.push(dedup)
+            } else {
+              plainSideParts.push(dedup)
+            }
+          })
+          raw.dispose()
+        })
+      }
+
+      // 描边：全省收集后合并为 1 条 LineSegments
+      polys.forEach((poly) => {
+        const eg = new THREE.EdgesGeometry(
+          new THREE.ExtrudeGeometry(polygonToShape(poly, project), { depth, bevelEnabled: false }), 30)
+        edgeGeos.push(eg)
       })
 
       if (isFour) cityGroups[name] = group // 开卷动画按城市名索引凸台组
       mapRoot.add(group)
     })
+
+    // 四城 LOD 挂载 + 普通市合并网格挂载
+    if (plainTopParts.length) {
+      const mergedPlainTop = reg(mergeVertices(mergeGeometries(plainTopParts.map(toNI), false)))
+      plainTopParts.forEach((g) => g.dispose())
+      const plainMesh = new THREE.Mesh(mergedPlainTop, plainTop)
+      plainMesh.userData.plainRanges = plainRanges // 拾取落段查表
+      plainMesh.userData.pick = { name: '', city: null }
+      mapRoot.add(plainMesh)
+      plainPickMesh = plainMesh
+    }
+    if (plainSideParts.length) {
+      const mergedPlainSide = reg(mergeGeometries(plainSideParts.map(toNI), false))
+      plainSideParts.forEach((g) => g.dispose())
+      mapRoot.add(new THREE.Mesh(mergedPlainSide, sidePlain))
+    }
+    if (edgeGeos.length) {
+      const mergedEdges = reg(mergeGeometries(edgeGeos.map(toNI), false))
+      edgeGeos.forEach((g) => g.dispose())
+      const edgeLine = new THREE.LineSegments(
+        mergedEdges,
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#bff4ff'), transparent: true, opacity: 0.85 })),
+      )
+      mapRoot.add(edgeLine)
+    }
+    if (import.meta.env.DEV) {
+      console.info(`[GX 性能] 省图挤出几何顶点 mergeVertices：${vertStats.before} → ${vertStats.after}（省 ${Math.max(0, Math.round((1 - vertStats.after / Math.max(1, vertStats.before)) * 100))}%）；描边合并为 1 条 LineSegments；LOD 两档（>130 切抽稀几何）`)
+    }
   }
 
   // ---------- 倒影：已删除 ----------
@@ -494,8 +601,23 @@ export function useGuangxiMap3d() {
       const r = dom.getBoundingClientRect()
       ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
       raycaster.setFromCamera(ndc, camera)
-      const hit = raycaster.intersectObjects(cityPicks.map((p) => p.mesh), false)[0]
-      return hit ? hit.object.userData.pick : null
+      const targets = [...cityPicks.map((p) => p.mesh)]
+      if (plainPickMesh) targets.push(plainPickMesh)
+      const hit = raycaster.intersectObjects(targets, true)[0]
+      if (!hit) return null
+      // 普通 10 市合并网格：hit.faceIndex 落段查市名（onPending 提示）
+      if (hit.object === plainPickMesh) {
+        const fi = hit.faceIndex ?? -1
+        const range = plainPickMesh.userData.plainRanges.find((rg) => fi >= rg.start && fi < rg.end)
+        return range ? { name: range.name, city: null } : null
+      }
+      // LOD：命中对象是当前档位子 mesh，pick 数据挂在 LOD 根上 → 沿父链回溯
+      let n = hit.object
+      while (n) {
+        if (n.userData?.pick) return n.userData.pick
+        n = n.parent
+      }
+      return null
     }
 
     dom.addEventListener('pointerdown', (e) => { downPos = [e.clientX, e.clientY] })
@@ -510,14 +632,15 @@ export function useGuangxiMap3d() {
       const info = pick(e)
       dom.style.cursor = info ? 'pointer' : 'grab'
       // hover 高亮：按城市名整组提亮/熄灭（多 polygon 城市一并生效、切出无残留）
+      // LOD 化后 mesh 无直接 material——cityPicks 项携带共享 topMat 引用（p.mat）
       const name = info?.name ?? null
       if (name !== hoverName) {
         cityPicks.forEach((p) => {
-          if (p.name === hoverName) p.mesh.material[0].emissive?.setScalar(0)
+          if (p.name === hoverName) p.mat?.emissive?.setScalar(0)
         })
         if (name) {
           cityPicks.forEach((p) => {
-            if (p.name === name) p.mesh.material[0].emissive?.copy(p.mesh.material[0].color).multiplyScalar(0.35)
+            if (p.name === name) p.mat?.emissive?.copy(p.mat.color).multiplyScalar(0.35)
           })
         }
         hoverName = name
@@ -599,9 +722,13 @@ export function useGuangxiMap3d() {
     camera.position.set(0, 74, 92)
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    // DPR 自适应（低端机流畅）：核数 ≤4 视为低端设备，压到 1.25；其余上限 1.75（原 2）
+    const dprCap = (navigator.hardwareConcurrency || 8) <= 4 ? 1.25 : 1.75
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap))
     renderer.setSize(w, h)
     container.appendChild(renderer.domElement)
+    // EffectComposer 多 pass 下 info 逐 pass 清零——关 autoReset，由 stats 面板每帧读完手动 reset
+    renderer.info.autoReset = false
 
     controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
@@ -627,6 +754,7 @@ export function useGuangxiMap3d() {
     scene.add(grid)
 
     buildMap(geojson, project, cities)
+    if (import.meta.env.DEV) console.info('[GX 性能] buildMap：LOD + mergeVertices + 描边合并完成')
     buildGroundFx()
     buildBeams(cities, project, geojson)
     buildFlights(cities, project, geojson)
@@ -670,9 +798,17 @@ export function useGuangxiMap3d() {
     container.__gxOnResize = onResize
 
     animate(new THREE.Clock())
-    if (!handlers.skipIntro) return playIntro()
-    finishIntroNow()
+    // 注意：GSAP timeline 是 thenable——若 init 返回它，async 语义会等开卷动画播完（约 8s）
+    // 才 resolve，首屏 ready 被阻塞。动画引用存 introTlRef，卸载时经 cancelIntro 中断。
+    if (!handlers.skipIntro) introTlRef = playIntro()
+    else finishIntroNow()
     return null
+  }
+
+  /** 开卷动画中断（组件卸载时调用，替代旧 timeline 返回值方案） */
+  function cancelIntro() {
+    introTlRef?.kill()
+    introTlRef = null
   }
 
   /** 完整销毁（几何/材质/贴图/渲染器/DOM/补间） */
@@ -681,6 +817,7 @@ export function useGuangxiMap3d() {
     rafId = 0
     statsPanel?.dispose()
     statsPanel = null
+    cancelIntro()
     gsap.killTweensOf(camera?.position ?? {})
     gsap.killTweensOf(mapRoot?.scale ?? {})
     controls?.dispose()
@@ -717,5 +854,5 @@ export function useGuangxiMap3d() {
     hoverName = null
   }
 
-  return { init, dispose }
+  return { init, dispose, cancelIntro }
 }

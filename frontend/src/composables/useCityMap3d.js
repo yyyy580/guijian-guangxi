@@ -20,6 +20,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
 import { createLightingRig } from './useLighting'
 import { createStatsPanel } from './useStatsPanel'
@@ -27,21 +28,21 @@ import { createStatsPanel } from './useStatsPanel'
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
 const DEPTH = 2.2    // 区县凸台厚度
 
+/** mergeGeometries 前置处理：ExtrudeGeometry 本身 non-indexed，避免 toNonIndexed 警告 */
+const toNI = (g) => (g.index ? g.toNonIndexed() : g)
+
 export function useCityMap3d() {
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
   let mapRoot = null
   let statsPanel = null // dev-only 性能面板（FPS/draw calls）
   let lightingRig = null // 时间光照装置（applyTheme GSAP 过渡）
   let flyTween = null    // 景点飞行运镜（进行中时新点击先打断）
-  const layers = {}        // { reflection, ringFx, ripple, beams, particles }
+  const layers = {}        // { reflection, ringFx, ripple, beams, particles, beamInst }
   const beamMats = []      // 景点光柱 ShaderMaterial（夜晚发光倍率调节）
   const flowTextures = []
   const rippleRings = []
   const spinLoops = []     // 旋转部件：刻度环 / 亮弧
-  const districtPicks = [] // 区县拾取登记：hover 提亮
-  const spotPicks = []     // 景点拾取登记：{ mesh, attraction }
   const labelObjects = []  // CSS2D 景点名标签
-  let hoverDistrict = null
   const disposables = new Set()
   const reg = (x) => (disposables.add(x), x)
 
@@ -72,11 +73,29 @@ export function useCityMap3d() {
     return shape
   }
 
-  // ---------- 区县板块：城市暗色顶面 × 地形纹理 + 城市色发光侧壁 + 亮边 ----------
+  // ---------- 区县板块：合批渲染（性能） ----------
+  // 顶面合并为 1 个 Mesh（vertex colors 保留区县明度错落）+ 侧壁合并为 1 个 Mesh
+  // （共享城市色 shader）+ 描边合并为 1 条 LineSegments：
+  // 区县凸台 draw call 从 ~2N+1 降到 3，低端机帧率的关键削减项。
+  // 让步记录：原"区县 hover 整块提亮"依赖逐区县独立材质，合批后不可行，已随合批移除。
+  function splitExtrudeByGroups(geo) {
+    // ExtrudeGeometry 为 non-indexed 三角序列，groups 按 materialIndex 分段（0=盖面 1=侧壁）
+    const pos = geo.attributes.position.array
+    const nor = geo.attributes.normal.array
+    const uv = geo.attributes.uv.array
+    return geo.groups.map((gr) => {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(pos.slice(gr.start * 3, (gr.start + gr.count) * 3), 3))
+      g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(gr.start * 3, (gr.start + gr.count) * 3), 3))
+      g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(gr.start * 2, (gr.start + gr.count) * 2), 2))
+      return { geo: g, mi: gr.materialIndex }
+    })
+  }
+
   function buildDistricts(geojson, project, city) {
     const terrain = reg(makeTerrainTexture())
     const cityColor = new THREE.Color(city.color)
-    // 侧壁：很深的城市色底 → 城市色亮顶，棱线用城市色增亮
+    // 侧壁：很深的城市色底 → 城市色亮顶，棱线用城市色增亮（全省县共享 1 个材质）
     const sideMat = reg(makeSideMaterial(DEPTH, {
       cBottom: `#${cityColor.clone().multiplyScalar(0.18).getHexString()}`,
       cTop: `#${cityColor.clone().lerp(new THREE.Color('#eafcff'), 0.35).getHexString()}`,
@@ -84,57 +103,91 @@ export function useCityMap3d() {
     }))
     const edgeColor = `#${cityColor.clone().lerp(new THREE.Color('#bff4ff'), 0.55).getHexString()}`
 
+    // 顶面共享材质：vertex colors 承载区县明度错落（原 per-区县材质 L 微调搬进顶点色）
+    const topMat = reg(new THREE.MeshPhongMaterial({
+      color: new THREE.Color('#ffffff'),
+      vertexColors: true,
+      map: terrain, shininess: 30, specular: new THREE.Color('#1a6478'),
+    }))
+
+    const topParts = []
+    const sideParts = []
+    const edgeGeos = []
+
     geojson.features.forEach((f, idx) => {
       const name = f.properties.name || ''
       const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
-      const group = new THREE.Group()
 
-      // 顶面：保留城市色相，但 S 封顶、L 统一压进暗色区间——
-      // 直接按比例压暗会让不同城市色明度两极分化（北海蓝黑成一片、
-      // 百色红亮得刺眼，首版真机截图实锤），纹理对单通道色的调制
-      // 还会放大区县间不均；HSL 定标后各城观感一致
+      // 区县明度错落（原 topMat 色差等价迁移）：HSL L 0.36 + (idx%4)*0.008
       const hsl = { h: 0, s: 0, l: 0 }
-      new THREE.Color(city.color).getHSL(hsl)
-      // L=0.36 + S≤0.42：纹理暗斑区 texel 极暗，顶面 L 低于 0.3 会整片沉黑
-      //（北海首两版实锤）；提至 0.36 后暗斑区仍可辨，观感与首页四城高台同档
-      const topMat = reg(new THREE.MeshPhongMaterial({
-        color: new THREE.Color().setHSL(hsl.h, Math.min(hsl.s, 0.42), 0.36 + (idx % 4) * 0.008),
-        map: terrain, shininess: 30, specular: new THREE.Color('#1a6478'),
-      }))
+      cityColor.getHSL(hsl)
+      const tint = new THREE.Color().setHSL(hsl.h, Math.min(hsl.s, 0.42), 0.36 + (idx % 4) * 0.008)
 
       polys.forEach((poly) => {
-        const geo = reg(new THREE.ExtrudeGeometry(polygonToShape(poly, project), {
+        const geo = new THREE.ExtrudeGeometry(polygonToShape(poly, project), {
           depth: DEPTH, bevelEnabled: false,
-        }))
-        const mesh = new THREE.Mesh(geo, [topMat, sideMat])
-        mesh.userData.district = name
-        group.add(mesh)
-        districtPicks.push({ mesh, name, mat: topMat })
+        })
+        splitExtrudeByGroups(geo).forEach(({ geo: g, mi }) => {
+          if (mi === 0) {
+            // 顶面：注入区县色顶点色（每顶点同色）
+            const n = g.attributes.position.count
+            const colors = new Float32Array(n * 3)
+            for (let i = 0; i < n; i++) {
+              colors[i * 3] = tint.r; colors[i * 3 + 1] = tint.g; colors[i * 3 + 2] = tint.b
+            }
+            g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+            topParts.push(g)
+          } else {
+            sideParts.push(g)
+          }
+        })
+        geo.dispose()
 
-        const edges = new THREE.LineSegments(
-          reg(new THREE.EdgesGeometry(geo, 30)),
-          reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.7 })),
-        )
-        group.add(edges)
+        edgeGeos.push(new THREE.EdgesGeometry(
+          new THREE.ExtrudeGeometry(polygonToShape(poly, project), { depth: DEPTH, bevelEnabled: false }), 30))
       })
-      mapRoot.add(group)
     })
+
+    if (topParts.length) {
+      const mergedTop = reg(mergeVertices(mergeGeometries(topParts.map(toNI), false)))
+      topParts.forEach((g) => g.dispose())
+      const topMesh = new THREE.Mesh(mergedTop, topMat)
+      topMesh.userData.district = 'merged' // 倒影构建按该标记替换倒影材质
+      mapRoot.add(topMesh)
+    }
+    if (sideParts.length) {
+      const mergedSide = reg(mergeGeometries(sideParts.map(toNI), false))
+      sideParts.forEach((g) => g.dispose())
+      mapRoot.add(new THREE.Mesh(mergedSide, sideMat))
+    }
+    if (edgeGeos.length) {
+      const mergedEdges = reg(mergeGeometries(edgeGeos.map(toNI), false))
+      edgeGeos.forEach((g) => g.dispose())
+      mapRoot.add(new THREE.LineSegments(
+        mergedEdges,
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.7 })),
+      ))
+    }
   }
 
-  // ---------- 景点：细光柱（城市色→亮白）+ 顶辉光 + 透明拾取球 + CSS2D 标签 ----------
+  // ---------- 景点：细光柱 InstancedMesh 合批（1 draw call）+ 顶辉光 + CSS2D 标签 ----------
   function buildSpots(attractions, project, city, labelEl) {
     const group = new THREE.Group()
     const cityColor = new THREE.Color(city.color)
     const glowTex = reg(makeGlowTexture())
+    const items = []
 
     attractions.forEach((a, idx) => {
       if (!a.coord) return
       const [x, y] = project(a.coord)
-      const h = 6.5 + idx * 0.6 // 轻微错落
-      const spot = new THREE.Group()
-      spot.position.set(x, y, 0)
+      items.push({ x, y, h: 6.5 + idx * 0.6, a })
+    })
+    layers.beamItems = items
 
-      const mat = reg(new THREE.ShaderMaterial({
+    if (items.length) {
+      // 光柱 InstancedMesh：单位高圆柱 → 实例矩阵承载位置/旋转/高度，全部光柱 1 draw call
+      const beamGeo = reg(new THREE.CylinderGeometry(0.16, 0.34, 1, 12, 1, true))
+      const beamMat = reg(new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         uniforms: {
           cBottom: { value: cityColor.clone().multiplyScalar(0.4) },
@@ -143,7 +196,14 @@ export function useCityMap3d() {
         },
         vertexShader: /* glsl */`
           varying float vY;
-          void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          void main() {
+            vY = uv.y;
+            vec4 p = vec4(position, 1.0);
+            #ifdef USE_INSTANCING
+              p = instanceMatrix * p;
+            #endif
+            gl_Position = projectionMatrix * modelViewMatrix * p;
+          }`,
         fragmentShader: /* glsl */`
           uniform vec3 cBottom; uniform vec3 cTop; uniform float uBoost; varying float vY;
           void main() {
@@ -151,44 +211,56 @@ export function useCityMap3d() {
             gl_FragColor = vec4(col, clamp(0.16 * uBoost + vY * 0.78 * uBoost, 0.0, 1.0));
           }`,
       }))
-      beamMats.push(mat)
-      const cylinder = new THREE.Mesh(reg(new THREE.CylinderGeometry(0.16, 0.34, h, 12, 1, true)), mat)
-      cylinder.rotation.x = Math.PI / 2
-      cylinder.position.z = DEPTH + h / 2
-      spot.add(cylinder)
-      spotPicks.push({ mesh: cylinder, attraction: a })
+      beamMats.push(beamMat)
 
-      // 透明拾取球：光柱太细难点中，底部挂一个大半径隐形球兜底点击
-      const hitBall = new THREE.Mesh(
+      const beams = reg(new THREE.InstancedMesh(beamGeo, beamMat, items.length))
+      // 透明拾取球 InstancedMesh：光柱太细难点中，大半径隐形球兜底点击
+      const hits = reg(new THREE.InstancedMesh(
         reg(new THREE.SphereGeometry(2.1, 12, 12)),
         reg(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.01, depthWrite: false })),
-      )
-      hitBall.position.z = DEPTH + 1.2
-      hitBall.userData.noReflect = true // 倒影克隆时排除，避免隐形球变成微光斑
-      spot.add(hitBall)
-      spotPicks.push({ mesh: hitBall, attraction: a })
+        items.length,
+      ))
+      hits.userData.noReflect = true // 倒影克隆时排除，避免隐形球变成微光斑
 
-      const sprite = new THREE.Sprite(reg(new THREE.SpriteMaterial({
-        map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      })))
-      sprite.scale.setScalar(2.2)
-      sprite.position.z = DEPTH + h + 0.6
-      spot.add(sprite)
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))
+      const rot = new THREE.Matrix4().makeRotationFromQuaternion(q)
+      const tLocal = new THREE.Matrix4().makeTranslation(0, 0, DEPTH + 0.5)
+      const tPos = new THREE.Matrix4()
+      const scale = new THREE.Matrix4()
 
-      group.add(spot)
+      items.forEach((it, i) => {
+        // M = T(x,y,0) · Rx(π/2) · T(0,0,DEPTH+h/2) · S(1,h,1)：单位柱沿世界 z 抬升 h
+        const m = new THREE.Matrix4().multiplyMatrices(tPos.makeTranslation(it.x, it.y, 0), rot)
+        m.multiply(tLocal.makeTranslation(0, 0, DEPTH + it.h / 2 - 0.5))
+        m.multiply(scale.makeScale(1, it.h, 1))
+        beams.setMatrixAt(i, m)
+        hits.setMatrixAt(i, new THREE.Matrix4().makeTranslation(it.x, it.y, DEPTH + 1.2))
 
-      // CSS2D 景点名标签：白字 + 城市色辉光（样式类在 CityMap.vue 全局块）
-      if (labelEl) {
-        const el = document.createElement('div')
-        el.className = 'gx-spot-label'
-        el.style.setProperty('--spot-color', city.color)
-        el.textContent = a.name
-        const obj = new CSS2DObject(el)
-        obj.position.set(x, y, DEPTH + h + 1.1)
-        labelObjects.push(obj)
-        mapRoot.add(obj)
-      }
-    })
+        const sprite = new THREE.Sprite(reg(new THREE.SpriteMaterial({
+          map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        })))
+        sprite.scale.setScalar(2.2)
+        sprite.position.set(it.x, it.y, DEPTH + it.h + 0.6)
+        group.add(sprite)
+
+        // CSS2D 景点名标签：白字 + 城市色辉光（样式类在 CityMap.vue 全局块）
+        if (labelEl) {
+          const el = document.createElement('div')
+          el.className = 'gx-spot-label'
+          el.style.setProperty('--spot-color', city.color)
+          el.textContent = it.a.name
+          const obj = new CSS2DObject(el)
+          obj.position.set(it.x, it.y, DEPTH + it.h + 1.1)
+          labelObjects.push(obj)
+          mapRoot.add(obj)
+        }
+      })
+      beams.instanceMatrix.needsUpdate = true
+      hits.instanceMatrix.needsUpdate = true
+      group.add(beams)
+      group.add(hits)
+      layers.beamInst = { beams, hits, items }
+    }
     layers.beams = group
     mapRoot.add(group)
   }
@@ -285,25 +357,21 @@ export function useCityMap3d() {
     mapRoot.add(points)
   }
 
-  // ---------- 交互：射线拾取（景点优先，区县 hover 提亮） ----------
+  // ---------- 交互：射线拾取（景点 InstancedMesh instanceId → 景点，hover 光柱提示） ----------
   function bindPicking(dom, { onPick, onHoverSpot }) {
     const raycaster = new THREE.Raycaster()
     const ndc = new THREE.Vector2()
     let downPos = null
 
     const pickSpot = (ev) => {
+      const inst = layers.beamInst
+      if (!inst) return null
       const r = dom.getBoundingClientRect()
       ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
       raycaster.setFromCamera(ndc, camera)
-      const hit = raycaster.intersectObjects(spotPicks.map((p) => p.mesh), false)[0]
-      return hit ? spotPicks.find((p) => p.mesh === hit.object)?.attraction ?? null : null
-    }
-    const pickDistrict = (ev) => {
-      const r = dom.getBoundingClientRect()
-      ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
-      raycaster.setFromCamera(ndc, camera)
-      const hit = raycaster.intersectObjects(districtPicks.map((p) => p.mesh), false)[0]
-      return hit ? hit.object.userData.district ?? null : null
+      const hit = raycaster.intersectObjects([inst.beams, inst.hits], false)[0]
+      if (!hit || hit.instanceId == null) return null
+      return inst.items[hit.instanceId]?.a ?? null
     }
 
     dom.addEventListener('pointerdown', (e) => { downPos = [e.clientX, e.clientY] })
@@ -317,20 +385,6 @@ export function useCityMap3d() {
       const a = pickSpot(e)
       dom.style.cursor = a ? 'pointer' : 'grab'
       onHoverSpot(a ? { attraction: a, x: e.clientX, y: e.clientY } : null)
-
-      // 区县 hover 整块提亮/熄灭（多 polygon 区县共用 topMat，一并生效）
-      const name = a ? null : pickDistrict(e)
-      if (name !== hoverDistrict) {
-        districtPicks.forEach((p) => {
-          if (p.name === hoverDistrict) p.mat.emissive.setScalar(0)
-        })
-        if (name) {
-          districtPicks.forEach((p) => {
-            if (p.name === name) p.mat.emissive.copy(p.mat.color).multiplyScalar(0.35)
-          })
-        }
-        hoverDistrict = name
-      }
     })
   }
 
@@ -376,9 +430,13 @@ export function useCityMap3d() {
     camera.position.set(0, 66, 84)
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    // DPR 自适应（低端机流畅）：核数 ≤4 视为低端设备，压到 1.25；其余上限 1.75（原 2）
+    const dprCap = (navigator.hardwareConcurrency || 8) <= 4 ? 1.25 : 1.75
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap))
     renderer.setSize(w, h)
     container.appendChild(renderer.domElement)
+    // EffectComposer 多 pass 下 info 逐 pass 清零——关 autoReset，由 stats 面板每帧读完手动 reset
+    renderer.info.autoReset = false
 
     controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
@@ -487,30 +545,27 @@ export function useCityMap3d() {
    * onComplete 后再弹卡片，替代硬切。进行中再次点击会先打断旧飞行。
    */
   function flyTo(attractionId, { onArrive } = {}) {
-    const hit = spotPicks.find((p) => p.attraction.id === attractionId && p.mesh.geometry?.type === 'CylinderGeometry')
-    if (!hit || !camera) {
+    const it = (layers.beamItems || []).find((i) => i.a.id === attractionId)
+    if (!it || !camera || !mapRoot) {
       onArrive?.()
       return
     }
-    const mesh = hit.mesh
-    const target = new THREE.Vector3()
-    mesh.getWorldPosition(target) // 光柱底部世界坐标
-    const h = mesh.geometry.parameters.height
-    target.z += DEPTH + h * 0.5 // mapRoot 旋转 x=-π/2，局部 z 轴 = 世界高度轴
+    // mapRoot 局部 (x, y, z=高度) → 世界坐标（Rx(-π/2)：局部 z 轴 = 世界高度轴）
+    const target = mapRoot.localToWorld(new THREE.Vector3(it.x, it.y, DEPTH + it.h * 0.5))
 
     flyTween?.kill()
     controls.enabled = false
     const from = camera.position.clone()
-    const targetLook = new THREE.Vector3(target.x, target.y, target.z + 1)
     const fromLook = controls.target.clone()
+    const targetLook = target.clone()
+    const dest = target.clone().add(new THREE.Vector3(0, 10, 18)) // 光柱上方后仰俯视
 
-    // 控制点：起点与终点中点向上抬升并向侧偏移 → 划出"先升高再俯冲"的弧线
-    const ctrl = from.clone().lerp(target, 0.45)
+    // 控制点：起点与终点中点向上抬升 → 划出"先升高再俯冲"的弧线
+    const ctrl = from.clone().lerp(dest, 0.45)
     ctrl.y += 16
-    ctrl.add(new THREE.Vector3(Math.cos(from.x) * 10, 0, Math.sin(from.z) * 10))
 
     const state = { t: 0 }
-    const curve = new THREE.QuadraticBezierCurve3(from, ctrl, target)
+    const curve = new THREE.QuadraticBezierCurve3(from, ctrl, dest)
     flyTween = gsap.to(state, {
       t: 1,
       duration: 1.25,
@@ -567,14 +622,11 @@ export function useCityMap3d() {
     scene = camera = renderer = composer = controls = labelRenderer = mapRoot = null
     if (typeof window !== 'undefined' && window.__cityDebug) delete window.__cityDebug
     Object.keys(layers).forEach((k) => delete layers[k])
-    districtPicks.length = 0
-    spotPicks.length = 0
     labelObjects.length = 0
     flowTextures.length = 0
     rippleRings.length = 0
     spinLoops.length = 0
     beamMats.length = 0
-    hoverDistrict = null
   }
 
   return { init, dispose, flyTo, setLightTheme }

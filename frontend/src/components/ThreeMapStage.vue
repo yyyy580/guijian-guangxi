@@ -81,7 +81,6 @@ const router = useRouter()
 const emit = defineEmits(['drill', 'ready'])
 const tooltip = reactive({ show: false, name: '', x: 0, y: 0, isFour: false })
 let api = null
-let introTl = null
 
 /** 跳转数据大屏（/screen 独立路由，全屏展示人口光柱/飞线/图层开关） */
 function goScreen() {
@@ -108,7 +107,7 @@ const stars = Array.from({ length: 130 }, () => ({
 onMounted(async () => {
   api = useGuangxiMap3d()
   try {
-    introTl = await api.init(stageRef.value, labelEl.value, {
+    await api.init(stageRef.value, labelEl.value, {
       cities: store.cities,
       skipIntro: introPlayed, // 返回省图：跳过开卷动画直接终态
       onDrill: drillTo,
@@ -124,16 +123,15 @@ onMounted(async () => {
       },
     })
     introPlayed = true
-    emit('ready') // 3D 场景初始化完成：HomeView 撤销 loading 占位
+    store.setProvinceReady() // 3D 场景就绪走 store（比组件事件链可靠，诊断脚本亦可断言）
   } catch (err) {
     ElMessage.error(err?.message || '3D 地图初始化失败')
-    emit('ready') // 失败也放行，避免遮罩卡死（错误信息已 toast）
+    store.setProvinceReady() // 失败也放行，避免遮罩卡死（错误信息已 toast）
   }
 })
 
 onBeforeUnmount(() => {
-  introTl?.kill()
-  introTl = null
+  api?.cancelIntro() // 开卷动画 timeline 经 composable 引用持有（GSAP timeline 是 thenable，不可从 init 返回）
   api?.dispose(stageRef.value, labelEl.value)
   api = null
 })

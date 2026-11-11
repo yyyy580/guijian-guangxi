@@ -10,7 +10,6 @@
         v-if="!store.currentCity && !dataBoot"
         key="province"
         @drill="onDrill"
-        @ready="provinceReady = true"
       />
       <AttractionView
         v-else-if="store.currentAttraction"
@@ -34,7 +33,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import ThreeMapStage from '@/components/ThreeMapStage.vue'
 import CityMap from '@/components/CityMap.vue'
 import AttractionView from '@/components/AttractionView.vue'
@@ -45,14 +44,11 @@ import { welcomeOnce } from '@/composables/useVoice'
 
 const store = useAppStore()
 
-/** 省图 3D 场景就绪信号（ThreeMapStage init 完成 emit ready） */
-const provinceReady = ref(false)
-
 /** 四城九景数据就绪信号 */
 const dataBoot = computed(() => !store.cities.length || !Object.keys(store.attractions).length)
 
-/** 首屏 loading：数据 + 省图场景任一未就绪即显示（两阶段文案） */
-const booting = computed(() => dataBoot.value || (!store.currentCity && !provinceReady.value))
+/** 首屏 loading：数据 + 省图场景（store.provinceReady）任一未就绪即显示（两阶段文案） */
+const booting = computed(() => dataBoot.value || (!store.currentCity && !store.provinceReady))
 
 if (import.meta.env.DEV) {
   // 调试入口：无头测试可直接操纵 store 验证视图流转（与 __cityChart 同款约定）

@@ -15,6 +15,7 @@ export const useAppStore = defineStore('app', {
     currentCity: null,
     currentAttraction: null,
     lightingTheme: 'auto',
+    provinceReady: false, // 省图 3D 场景就绪信号（首屏 loading 撤销依据）
   }),
   getters: {
     cityAttractions(state) {
@@ -49,6 +50,9 @@ export const useAppStore = defineStore('app', {
     },
     setLightingTheme(theme) {
       this.lightingTheme = theme
+    },
+    setProvinceReady() {
+      this.provinceReady = true
     },
   },
 })
