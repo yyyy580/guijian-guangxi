@@ -78,7 +78,8 @@ body {
 .ink-city-poem,
 .ink-attr-poem,
 .ink-home-sub,
-.ink-chat-side {
+.ink-chat-side,
+.ink-scenery {
   display: none;
 }
 

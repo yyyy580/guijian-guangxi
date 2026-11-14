@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 广西壮族自治区 3D 数据可视化大屏 —— Three.js 场景编排
  *
  * 结构：本 composable 负责全部 Three.js 生命周期，Vue 组件只关心 UI 开关。
@@ -18,7 +18,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
-import { makeWaterTexture, makeTerrainTexture } from './useGuangxiMap3d'
+import { makeWaterTexture, makeWaterAlphaTexture, makeTerrainTexture } from './useGuangxiMap3d'
 
 /** 14 市常住人口（2020 七普，万人）——光柱高度与标签数字的数据源 */
 export const CITY_POPULATION = {
@@ -455,12 +455,13 @@ export function useGuangxiScreen() {
 
     // 青绿水面：让大屏地图浮在漓江水面上
     const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(340, 340)),
+      reg(new THREE.PlaneGeometry(160, 160)),
       reg(new THREE.MeshBasicMaterial({
-        map: reg(makeWaterTexture()), transparent: true, opacity: 0.92, depthWrite: false,
+        map: reg(makeWaterTexture()), alphaMap: reg(makeWaterAlphaTexture()),
+        transparent: true, opacity: 0.95, depthWrite: false,
       })),
     )
-    water.position.z = -3.6
+    water.position.z = -4.2
     mapRoot.add(water)
 
     // 后期：Bloom 全局辉光（OutputPass 负责 sRGB 输出，缺了画面会发灰）。

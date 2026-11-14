@@ -8,6 +8,9 @@
     </div>
     <div class="map-glow" aria-hidden="true"></div>
 
+    <!-- 国风画卷装饰层：远山/云雾/飞鸟/水面/孤舟/卷轴（pointer-events none） -->
+    <InkScenery />
+
     <!-- Three.js 画布容器：广西浮雕挤出地图 + 四城光柱 + 飞线/粒子/倒影/光圈 -->
     <div ref="stageRef" class="map-canvas" aria-label="广西3D地图"></div>
 
@@ -74,6 +77,7 @@ import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import flags from '@/config/feature.flags'
 import { useGuangxiMap3d } from '@/composables/useGuangxiMap3d'
+import InkScenery from '@/components/InkScenery.vue'
 
 const stageRef = ref(null)
 const labelEl = ref(null)

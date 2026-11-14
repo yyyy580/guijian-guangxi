@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 首页省图 Three.js 渲染编排 —— 《桂见广西》广西浮雕地图（深蓝科技风·参考版）
  *
  * 对外交互契约（与旧 ECharts 版一致）：
@@ -164,6 +164,22 @@ export function makeWaterTexture() {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(3, 3)
   tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** 水面透明度贴图：中心实、四周渐隐，让水面融入宣纸与远山 */
+export function makeWaterAlphaTexture() {
+  const S = 256
+  const c = document.createElement('canvas')
+  c.width = c.height = S
+  const g = c.getContext('2d')
+  const grad = g.createRadialGradient(S / 2, S / 2, S * 0.12, S / 2, S / 2, S * 0.5)
+  grad.addColorStop(0, '#ffffff')
+  grad.addColorStop(0.55, '#ffffff')
+  grad.addColorStop(1, '#000000')
+  g.fillStyle = grad
+  g.fillRect(0, 0, S, S)
+  const tex = new THREE.CanvasTexture(c)
   return tex
 }
 
@@ -525,14 +541,15 @@ export function useGuangxiMap3d() {
 
     // 青绿水面：浅色水波纹平面 + 极淡等高线，让地图浮在漓江水面上
     const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(340, 340)),
+      reg(new THREE.PlaneGeometry(160, 160)),
       reg(new THREE.MeshBasicMaterial({
-        map: reg(makeWaterTexture()), transparent: true, opacity: 0.92, depthWrite: false,
+        map: reg(makeWaterTexture()), alphaMap: reg(makeWaterAlphaTexture()),
+        transparent: true, opacity: 0.95, depthWrite: false,
       })),
     )
-    water.position.z = -3.6
+    water.position.z = -4.2
     mapRoot.add(water)
-    ;[62, 78, 94].forEach((r) => {
+    ;[54, 66, 78].forEach((r) => {
       const pts = new THREE.EllipseCurve(0, 0, r, r * 0.96).getPoints(140)
       const line = new THREE.LineLoop(
         reg(new THREE.BufferGeometry().setFromPoints(pts)),
@@ -793,13 +810,14 @@ export function useGuangxiMap3d() {
     statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
-    scene.background = new THREE.Color('#f4f0e6')
+    scene.background = null // 透明画布：露出 CSS 远山画卷层
     scene.fog = new THREE.Fog('#dfe8e3', 120, 300)
 
     camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 1000)
     camera.position.set(0, 80, 100)
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    renderer.setClearColor(0x000000, 0)
     // DPR 自适应（低端机流畅）：核数 ≤4 视为低端设备，压到 1.25；其余上限 1.75（原 2）
     const dprCap = (navigator.hardwareConcurrency || 8) <= 4 ? 1.25 : 1.75
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap))

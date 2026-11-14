@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 城市三维地图 —— Three.js 版（视觉语言与首页省图完全一致）
  *
  * 结构：本 composable 负责全部 Three.js 生命周期，CityMap.vue 只管 HUD/景点清单 UI。
@@ -20,7 +20,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, makeWaterTexture, normalizeRingWinding } from './useGuangxiMap3d'
+import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, makeWaterTexture, makeWaterAlphaTexture, normalizeRingWinding } from './useGuangxiMap3d'
 import { createStatsPanel } from './useStatsPanel'
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
@@ -331,14 +331,15 @@ export function useCityMap3d() {
 
     // 青绿水面：浅色水波纹平面 + 极淡等高线
     const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(340, 340)),
+      reg(new THREE.PlaneGeometry(160, 160)),
       reg(new THREE.MeshBasicMaterial({
-        map: reg(makeWaterTexture()), transparent: true, opacity: 0.92, depthWrite: false,
+        map: reg(makeWaterTexture()), alphaMap: reg(makeWaterAlphaTexture()),
+        transparent: true, opacity: 0.95, depthWrite: false,
       })),
     )
-    water.position.z = -3.6
+    water.position.z = -4.2
     mapRoot.add(water)
-    ;[62, 78, 94].forEach((r) => {
+    ;[54, 66, 78].forEach((r) => {
       const pts = new THREE.EllipseCurve(0, 0, r, r * 0.96).getPoints(140)
       const line = new THREE.LineLoop(
         reg(new THREE.BufferGeometry().setFromPoints(pts)),
