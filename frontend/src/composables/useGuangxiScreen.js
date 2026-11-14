@@ -138,7 +138,7 @@ export function useGuangxiScreen() {
     const topUniform = reg(new THREE.MeshPhongMaterial({
       color: new THREE.Color('#ffffff'), map: terrain, shininess: 0, specular: new THREE.Color('#000000'),
     })) // "刷色图"关闭时的统一青绿顶面
-    const sideMat = reg(new THREE.MeshPhongMaterial({ color: new THREE.Color('#7fa593') }))
+    const sideMat = reg(new THREE.MeshPhongMaterial({ color: new THREE.Color('#3b5247'), side: THREE.DoubleSide }))
 
     geojson.features.forEach((f, idx) => {
       const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
@@ -152,11 +152,12 @@ export function useGuangxiScreen() {
         const mesh = new THREE.Mesh(geo, [topUniform, sideMat])
         group.add(mesh)
 
-        // 深墨描边：EdgesGeometry 按夹角过滤共面三角边，只留结构棱线
+        // 水墨版隐藏结构线：避免侧壁白条纹与建筑剖面感
         const edges = new THREE.LineSegments(
           reg(new THREE.EdgesGeometry(geo, 30)),
-          reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#2b2b2b'), transparent: true, opacity: 0.7 })),
+          reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#2f4438'), transparent: true, opacity: 0.5, fog: false })),
         )
+        edges.visible = false
         group.add(edges)
       })
 
@@ -453,12 +454,12 @@ export function useGuangxiScreen() {
     buildParticles()
     buildLabels(geojson, project)
 
-    // 青绿水面：让大屏地图浮在漓江水面上
+    // 水墨云雾底座：极淡灰绿径向渐隐
     const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(160, 160)),
+      reg(new THREE.PlaneGeometry(150, 150)),
       reg(new THREE.MeshBasicMaterial({
-        map: reg(makeWaterTexture()), alphaMap: reg(makeWaterAlphaTexture()),
-        transparent: true, opacity: 0.95, depthWrite: false,
+        color: new THREE.Color('#e8eeea'), alphaMap: reg(makeWaterAlphaTexture()),
+        transparent: true, opacity: 0.07, depthWrite: false,
       })),
     )
     water.position.z = -4.2

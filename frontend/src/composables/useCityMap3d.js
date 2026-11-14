@@ -93,7 +93,7 @@ export function useCityMap3d() {
     const cityColor = new THREE.Color(city.color)
     // 侧壁：青绿山水渐变（底略深、顶浅），顶棱深墨线
     const sideMat = reg(makeSideMaterial(DEPTH))
-    const edgeColor = '#2b2b2b'
+    const edgeColor = '#2f4438'
 
     // 顶面共享材质：vertex colors 承载区县青绿明度错落，哑光无高光
     const topMat = reg(new THREE.MeshPhongMaterial({
@@ -154,10 +154,13 @@ export function useCityMap3d() {
     if (edgeGeos.length) {
       const mergedEdges = reg(mergeGeometries(edgeGeos.map(toNI), false))
       edgeGeos.forEach((g) => g.dispose())
-      mapRoot.add(new THREE.LineSegments(
+      const edgeLine = new THREE.LineSegments(
         mergedEdges,
-        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.55 })),
-      ))
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.55, fog: false })),
+      )
+      // 水墨版隐藏逐面结构线，避免侧壁出现剖面白条纹
+      edgeLine.visible = false
+      mapRoot.add(edgeLine)
     }
   }
 
@@ -329,25 +332,16 @@ export function useCityMap3d() {
     layers.ripple = rippleGroup
     mapRoot.add(rippleGroup)
 
-    // 青绿水面：浅色水波纹平面 + 极淡等高线
+    // 水墨云雾底座：极淡灰绿径向渐隐
     const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(160, 160)),
+      reg(new THREE.PlaneGeometry(150, 150)),
       reg(new THREE.MeshBasicMaterial({
-        map: reg(makeWaterTexture()), alphaMap: reg(makeWaterAlphaTexture()),
-        transparent: true, opacity: 0.95, depthWrite: false,
+        color: new THREE.Color('#e8eeea'), alphaMap: reg(makeWaterAlphaTexture()),
+        transparent: true, opacity: 0.07, depthWrite: false,
       })),
     )
     water.position.z = -4.2
     mapRoot.add(water)
-    ;[54, 66, 78].forEach((r) => {
-      const pts = new THREE.EllipseCurve(0, 0, r, r * 0.96).getPoints(140)
-      const line = new THREE.LineLoop(
-        reg(new THREE.BufferGeometry().setFromPoints(pts)),
-        reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#4a7c8e'), transparent: true, opacity: 0.1 })),
-      )
-      line.position.z = -3.2
-      mapRoot.add(line)
-    })
   }
 
   // ---------- 漂浮粒子（白色光点） ----------

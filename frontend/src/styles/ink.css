@@ -734,6 +734,10 @@ a:hover {
   opacity: 1;
 }
 
+#app .city-map .spot-item .dot {
+  display: none;
+}
+
 #app .city-map .spot-item .tags {
   color: var(--ink-text-2);
 }
@@ -979,8 +983,48 @@ a:hover {
   color: var(--ink-text-2);
 }
 
+/* 左下四城入口：极简古书签（直角、极淡米底、细墨线、无圆点） */
 #app .map-stage .legend-dot {
-  background: var(--ink-bamboo) !important;
+  display: none;
+}
+
+#app .map-stage .legend-item {
+  border: 1px solid rgba(43, 43, 43, 0.14);
+  border-radius: 0;
+  background: #faf6ea;
+  letter-spacing: 0.08em;
+}
+
+#app .map-stage .legend-item:hover {
+  border-color: rgba(43, 43, 43, 0.24);
+  background-color: #fdf9ee;
+  background-image:
+    radial-gradient(120% 120% at 20% 20%, color-mix(in srgb, var(--ink-bamboo) 14%, transparent), transparent 65%),
+    radial-gradient(120% 120% at 80% 80%, color-mix(in srgb, var(--ink-blue) 10%, transparent), transparent 68%);
+}
+
+/* 右上控制区：细墨线 + 留白分隔，去掉波浪笔刷 */
+#app .map-stage .screen-entry {
+  border: 1px solid var(--ink-line);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+#app .map-stage .stat-badge {
+  border: 1px solid var(--ink-line);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.4);
+  column-gap: 16px;
+  letter-spacing: 0.1em;
+}
+
+#app .map-stage .stat-badge i {
+  display: none;
+}
+
+/* 问答悬浮入口：微直角，去掉圆润胶囊感 */
+#app .chat-root .fab {
+  border-radius: 4px;
 }
 
 /* ---------- 画卷装饰层与 UI 去 Web 化 ---------- */
@@ -1001,45 +1045,8 @@ a:hover {
 #app .map-stage .stage-sub {
   color: var(--ink-text-2);
   font-weight: 400;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   opacity: 0.9;
-}
-
-/* 左下四城入口：古书签/木牌（直角、深墨边、微黄底） */
-#app .map-stage .legend-item {
-  border: 1px solid var(--ink-line);
-  border-left: 3px solid #8a7a5e;
-  border-radius: 1px;
-  background: #f7f0dd;
-}
-
-#app .map-stage .legend-item:hover {
-  border-color: var(--ink-blue);
-  border-left-color: var(--ink-blue);
-  background-color: #fbf6e8;
-  background-image:
-    radial-gradient(120% 120% at 20% 20%, color-mix(in srgb, var(--ink-bamboo) 18%, transparent), transparent 65%),
-    radial-gradient(120% 120% at 80% 80%, color-mix(in srgb, var(--ink-blue) 14%, transparent), transparent 68%);
-}
-
-/* 右上控制区：细墨线 + 水墨笔刷分隔线 */
-#app .map-stage .screen-entry {
-  border: 1px solid var(--ink-line);
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.45);
-}
-
-#app .map-stage .stat-badge {
-  border: 1px solid var(--ink-line);
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.4);
-}
-
-#app .map-stage .stat-badge i {
-  width: 20px;
-  height: 8px;
-  border-radius: 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 8'%3E%3Cpath d='M1 5 Q6 2 12 5 T23 4' stroke='%237f796c' stroke-width='1.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* ---------- 8.8 文旅落款 / 首页副标题 ---------- */

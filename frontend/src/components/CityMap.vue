@@ -42,7 +42,7 @@
         <p>{{ city.slogan }}</p>
       </div>
       <div class="hud-right">
-        <p class="hint ink-panel">拖动旋转 · 点击景点光柱，查看它的故事</p>
+        <p class="hint ink-panel">拖动旋转　点击景点光柱，查看它的故事</p>
       </div>
     </header>
 

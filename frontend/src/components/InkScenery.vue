@@ -30,11 +30,12 @@
       <div class="water-wash"></div>
 
       <svg class="boat" viewBox="0 0 140 60">
-        <path class="hull" d="M12 38 Q70 52 128 38 L118 46 Q70 56 22 46 Z" />
-        <path class="fisher" d="M68 36 L68 22" />
-        <circle class="head" cx="68" cy="19" r="3.2" />
-        <path class="hat" d="M58 18 L78 18 L68 8 Z" />
-        <path class="pole" d="M68 26 L96 40" />
+        <g class="boat-ink">
+          <path d="M12 38 Q70 52 128 38 L118 46 Q70 56 22 46 Z" />
+          <path d="M66 38 Q66 27 69 21 L74 21 Q77 27 77 38 Z" />
+          <circle cx="71.5" cy="17" r="3.4" />
+          <path d="M59 18 L84 18 L71.5 7 Z" />
+        </g>
       </svg>
 
       <span class="scroll-rail rail-left"></span>
@@ -80,27 +81,27 @@
 .mountain-far {
   top: 2%;
   height: 36%;
-  fill: #dfe7e2;
-  opacity: 0.8;
-  filter: blur(1.6px);
+  fill: #b9cbc3;
+  opacity: 0.3;
+  filter: blur(14px);
   animation: ink-mountain 22s ease-in-out infinite alternate;
 }
 
 .mountain-mid {
   top: 9%;
   height: 34%;
-  fill: #a9c0b5;
-  opacity: 0.7;
-  filter: blur(0.8px);
+  fill: #9fb8ad;
+  opacity: 0.3;
+  filter: blur(10px);
   animation: ink-mountain 18s ease-in-out infinite alternate-reverse;
 }
 
 .mountain-near {
   top: 18%;
   height: 30%;
-  fill: #c8dad0;
-  opacity: 0.55;
-  filter: blur(0.4px);
+  fill: #c3d6cc;
+  opacity: 0.24;
+  filter: blur(6px);
   animation: ink-mountain 15s ease-in-out infinite alternate;
 }
 
@@ -191,7 +192,7 @@
   right: 0;
   bottom: 0;
   height: 22%;
-  background: linear-gradient(180deg, transparent, rgba(74, 124, 142, 0.14));
+  background: linear-gradient(180deg, transparent, rgba(74, 124, 142, 0.08));
 }
 
 .boat {
@@ -200,26 +201,12 @@
   bottom: 4.5%;
   width: 110px;
   height: 48px;
-  opacity: 0.6;
   animation: ink-boat 6s ease-in-out infinite alternate;
 }
 
-.boat .hull,
-.boat .fisher,
-.boat .hat,
-.boat .pole {
-  fill: none;
-  stroke: #2b2b2b;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.boat .hull {
-  fill: rgba(43, 43, 43, 0.18);
-}
-
-.boat .head {
+.boat-ink {
   fill: #2b2b2b;
+  opacity: 0.2;
 }
 
 @keyframes ink-boat {

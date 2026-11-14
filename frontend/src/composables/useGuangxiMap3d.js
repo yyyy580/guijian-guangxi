@@ -70,10 +70,10 @@ export function makeTerrainTexture({ base = '#dcebe0' } = {}) {
     const grad = g.createRadialGradient(x, y, 0, x, y, r)
     const kind = Math.random()
     const col = kind > 0.62
-      ? 'rgba(92,138,106,0.26)'   // 石绿
+      ? 'rgba(92,138,106,0.16)'   // 石绿
       : kind > 0.28
-        ? 'rgba(74,124,142,0.18)' // 石青
-        : 'rgba(43,43,43,0.05)'   // 淡墨
+        ? 'rgba(74,124,142,0.1)' // 石青
+        : 'rgba(43,43,43,0.03)'  // 淡墨
     grad.addColorStop(0, col)
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = grad
@@ -84,11 +84,11 @@ export function makeTerrainTexture({ base = '#dcebe0' } = {}) {
   // 细噪点：宣纸纤维感
   for (let i = 0; i < 3200; i++) {
     const v = Math.random()
-    g.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.5)' : 'rgba(43,43,43,0.035)'
+    g.fillStyle = v > 0.5 ? 'rgba(255,255,255,0.4)' : 'rgba(43,43,43,0.025)'
     g.fillRect(Math.random() * S, Math.random() * S, 1.6, 1.6)
   }
   // 山脊细纹：短弧线模拟皴法/等高走势
-  g.strokeStyle = 'rgba(74,124,142,0.16)'
+  g.strokeStyle = 'rgba(74,124,142,0.1)'
   g.lineWidth = 1
   for (let i = 0; i < 60; i++) {
     g.beginPath()
@@ -185,9 +185,10 @@ export function makeWaterAlphaTexture() {
 
 /** 侧壁材质：青绿山水侧壁（底略深、顶浅），顶棱压一道深墨线。
  * export + 参数化：城市版可传自定义青绿色；默认即省图配色 */
-export function makeSideMaterial(depth, { cBottom = '#7fa593', cTop = '#cfe6d8', cEdge = '#2b2b2b' } = {}) {
+export function makeSideMaterial(depth, { cBottom = '#263a32', cTop = '#3b5247', cEdge = '#1f2b26' } = {}) {
   return new THREE.ShaderMaterial({
     transparent: true,
+    side: THREE.DoubleSide, // 部分边界环绕向相反，双面渲染避免侧壁缺面露出白底
     uniforms: {
       uDepth: { value: depth },
       cBottom: { value: new THREE.Color(cBottom) },
@@ -444,8 +445,10 @@ export function useGuangxiMap3d() {
       edgeGeos.forEach((g) => g.dispose())
       const edgeLine = new THREE.LineSegments(
         mergedEdges,
-        reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#2b2b2b'), transparent: true, opacity: 0.55 })),
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#2f4438'), transparent: true, opacity: 0.55, fog: false })),
       )
+      // 水墨版隐藏逐面结构线：密集竖边会在侧壁形成"剖面图"白条纹
+      edgeLine.visible = false
       mapRoot.add(edgeLine)
     }
     if (import.meta.env.DEV) {
@@ -539,25 +542,16 @@ export function useGuangxiMap3d() {
     layers.ripple = rippleGroup
     mapRoot.add(rippleGroup)
 
-    // 青绿水面：浅色水波纹平面 + 极淡等高线，让地图浮在漓江水面上
+    // 水墨云雾底座：极淡灰绿径向渐隐，像地图周围缭绕的白雾，而非发光平台
     const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(160, 160)),
+      reg(new THREE.PlaneGeometry(150, 150)),
       reg(new THREE.MeshBasicMaterial({
-        map: reg(makeWaterTexture()), alphaMap: reg(makeWaterAlphaTexture()),
-        transparent: true, opacity: 0.95, depthWrite: false,
+        color: new THREE.Color('#e8eeea'), alphaMap: reg(makeWaterAlphaTexture()),
+        transparent: true, opacity: 0.07, depthWrite: false,
       })),
     )
     water.position.z = -4.2
     mapRoot.add(water)
-    ;[54, 66, 78].forEach((r) => {
-      const pts = new THREE.EllipseCurve(0, 0, r, r * 0.96).getPoints(140)
-      const line = new THREE.LineLoop(
-        reg(new THREE.BufferGeometry().setFromPoints(pts)),
-        reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#4a7c8e'), transparent: true, opacity: 0.1 })),
-      )
-      line.position.z = -3.2
-      mapRoot.add(line)
-    })
   }
 
   // ---------- 四城光柱：朱砂淡墨残影（低透明、无发光、非加色混合） ----------
