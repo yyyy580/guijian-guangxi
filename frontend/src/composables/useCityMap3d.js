@@ -16,26 +16,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
 import { createStatsPanel } from './useStatsPanel'
-import flags from '@/config/feature.flags'
-
-/** 墨青水墨配色（inkTheme=false 时回退原科技蓝；仅颜色常量，不影响几何/性能逻辑） */
-const INK = flags.inkTheme
-const PALETTE = INK
-  ? {
-      bg: '#0b1418', ambient: '#8fa8a0', sun: '#dce6df', fill: '#33504a',
-      gridCenter: '#e8e2d4', gridLine: '#e8e2d4', gridOpacity: 0.12, bloom: 0.26,
-    }
-  : {
-      bg: '#03101e', ambient: '#8ab8d8', sun: '#cfeaff', fill: '#1e6f9f',
-      gridCenter: '#1a5f7a', gridLine: '#0e3d54', gridOpacity: 0.32, bloom: 0.35,
-    }
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
 const DEPTH = 2.2    // 区县凸台厚度
@@ -105,19 +91,15 @@ export function useCityMap3d() {
   function buildDistricts(geojson, project, city) {
     const terrain = reg(makeTerrainTexture())
     const cityColor = new THREE.Color(city.color)
-    // 侧壁：很深的城市色底 → 城市色亮顶，棱线用城市色增亮（全省县共享 1 个材质）
-    const sideMat = reg(makeSideMaterial(DEPTH, {
-      cBottom: `#${cityColor.clone().multiplyScalar(0.18).getHexString()}`,
-      cTop: `#${cityColor.clone().lerp(new THREE.Color('#eafcff'), 0.35).getHexString()}`,
-      cEdge: cityColor.clone().lerp(new THREE.Color('#ffffff'), 0.4),
-    }))
-    const edgeColor = `#${cityColor.clone().lerp(new THREE.Color('#bff4ff'), 0.55).getHexString()}`
+    // 侧壁：暗墨渐变（底更深、顶稍亮），取消城市色发光棱线
+    const sideMat = reg(makeSideMaterial(DEPTH))
+    const edgeColor = '#333330'
 
-    // 顶面共享材质：vertex colors 承载区县明度错落（原 per-区县材质 L 微调搬进顶点色）
+    // 顶面共享材质：vertex colors 承载区县明度错落，整体哑光无高光
     const topMat = reg(new THREE.MeshPhongMaterial({
       color: new THREE.Color('#ffffff'),
       vertexColors: true,
-      map: terrain, shininess: 30, specular: new THREE.Color('#1a6478'),
+      map: terrain, shininess: 0, specular: new THREE.Color('#000000'),
     }))
 
     const topParts = []
@@ -128,10 +110,9 @@ export function useCityMap3d() {
       const name = f.properties.name || ''
       const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
 
-      // 区县明度错落（原 topMat 色差等价迁移）：HSL L 0.36 + (idx%4)*0.008
-      const hsl = { h: 0, s: 0, l: 0 }
-      cityColor.getHSL(hsl)
-      const tint = new THREE.Color().setHSL(hsl.h, Math.min(hsl.s, 0.42), 0.36 + (idx % 4) * 0.008)
+      // 区县明度错落：暖灰墨色为底，只掺入一成城市色相
+      const tint = new THREE.Color('#8a8272').lerp(cityColor, 0.12)
+      tint.offsetHSL(0, 0, ((idx % 4) - 1.5) * 0.01)
 
       polys.forEach((poly) => {
         const geo = new THREE.ExtrudeGeometry(polygonToShape(poly, project), {
@@ -175,7 +156,7 @@ export function useCityMap3d() {
       edgeGeos.forEach((g) => g.dispose())
       mapRoot.add(new THREE.LineSegments(
         mergedEdges,
-        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.7 })),
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.9 })),
       ))
     }
   }
@@ -198,10 +179,10 @@ export function useCityMap3d() {
       // 光柱 InstancedMesh：单位高圆柱 → 实例矩阵承载位置/旋转/高度，全部光柱 1 draw call
       const beamGeo = reg(new THREE.CylinderGeometry(0.16, 0.34, 1, 12, 1, true))
       const beamMat = reg(new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide,
         uniforms: {
-          cBottom: { value: INK ? new THREE.Color('#7ea88f').multiplyScalar(0.42) : cityColor.clone().multiplyScalar(0.4) },
-          cTop: { value: new THREE.Color(INK ? '#7ea88f' : '#eaffff') },
+          cBottom: { value: new THREE.Color('#5a2016') },
+          cTop: { value: new THREE.Color('#b4472f') },
         },
         vertexShader: /* glsl */`
           varying float vY;
@@ -216,15 +197,15 @@ export function useCityMap3d() {
         fragmentShader: /* glsl */`
           uniform vec3 cBottom; uniform vec3 cTop; varying float vY;
           void main() {
-            gl_FragColor = vec4(mix(cBottom, cTop, pow(vY, 0.7)), clamp(0.16 + vY * 0.78, 0.0, 1.0));
+            gl_FragColor = vec4(mix(cBottom, cTop, pow(vY, 0.7)), clamp(0.05 + vY * 0.36, 0.0, 1.0));
           }`,
       }))
 
       const beams = reg(new THREE.InstancedMesh(beamGeo, beamMat, items.length))
-      // 透明拾取球 InstancedMesh：光柱太细难点中，大半径隐形球兜底点击
+      // 透明拾取球 InstancedMesh：光柱太细难点中，大半径完全透明球兜底点击
       const hits = reg(new THREE.InstancedMesh(
         reg(new THREE.SphereGeometry(2.1, 12, 12)),
-        reg(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.01, depthWrite: false })),
+        reg(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })),
         items.length,
       ))
       hits.userData.noReflect = true // 倒影克隆时排除，避免隐形球变成微光斑
@@ -244,10 +225,11 @@ export function useCityMap3d() {
         hits.setMatrixAt(i, new THREE.Matrix4().makeTranslation(it.x, it.y, DEPTH + 1.2))
 
         const sprite = new THREE.Sprite(reg(new THREE.SpriteMaterial({
-          map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          map: glowTex, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
         })))
         sprite.scale.setScalar(2.2)
         sprite.position.set(it.x, it.y, DEPTH + it.h + 0.6)
+        sprite.visible = false // 水墨版取消景点顶端辉光
         group.add(sprite)
 
         // CSS2D 景点名标签：白字 + 城市色辉光（样式类在 CityMap.vue 全局块）
@@ -286,7 +268,7 @@ export function useCityMap3d() {
     }
     const ticks = new THREE.LineSegments(
       reg(new THREE.BufferGeometry().setFromPoints(tickPts)),
-      reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#2fb6e8'), transparent: true, opacity: 0.5 })),
+      reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#3a3a34'), transparent: true, opacity: 0.24 })),
     )
     ticks.position.z = -1.6
     spinLoops.push({ obj: ticks, speed: 0.0011 })
@@ -295,7 +277,7 @@ export function useCityMap3d() {
     const circlePts = new THREE.EllipseCurve(0, 0, 68, 68).getPoints(180)
     const circle = new THREE.Line(
       reg(new THREE.BufferGeometry().setFromPoints(circlePts)),
-      reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#1f7fd0'), transparent: true, opacity: 0.4 })),
+      reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#333330'), transparent: true, opacity: 0.18 })),
     )
     circle.position.z = -1.6
     group.add(circle)
@@ -303,7 +285,7 @@ export function useCityMap3d() {
     const arcPts = new THREE.EllipseCurve(0, 0, 62, 62, 0, Math.PI * 0.5).getPoints(60)
     const arc = new THREE.Line(
       reg(new THREE.BufferGeometry().setFromPoints(arcPts)),
-      reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#5fe6ff'), transparent: true, opacity: 0.9 })),
+      reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#4a4a42'), transparent: true, opacity: 0.26 })),
     )
     arc.position.z = -1.4
     spinLoops.push({ obj: arc, speed: -0.004 })
@@ -320,8 +302,11 @@ export function useCityMap3d() {
       })),
     )
     glow.position.z = -2.2
+    glow.visible = false // 水墨版取消底座光晕
     group.add(glow)
 
+    // 刻度/亮弧/波纹属赛博视觉：整体隐藏，仅保留暗灰网格作宣纸底纹
+    group.visible = false
     layers.ringFx = group
     mapRoot.add(group)
 
@@ -340,6 +325,7 @@ export function useCityMap3d() {
       rippleRings.push(ring)
       rippleGroup.add(ring)
     }
+    rippleGroup.visible = false
     layers.ripple = rippleGroup
     mapRoot.add(rippleGroup)
   }
@@ -358,8 +344,9 @@ export function useCityMap3d() {
     const points = new THREE.Points(geo, reg(new THREE.PointsMaterial({
       size: 1.1, map: reg(makeGlowTexture()),
       transparent: true, opacity: 0.8, depthWrite: false,
-      blending: THREE.AdditiveBlending, color: new THREE.Color('#dff6ff'),
+      blending: THREE.NormalBlending, color: new THREE.Color('#d6d1c4'),
     })))
+    points.visible = false // 关闭星空/漂浮粒子背景
     layers.particles = points
     mapRoot.add(points)
   }
@@ -430,8 +417,8 @@ export function useCityMap3d() {
     statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
-    scene.background = new THREE.Color(PALETTE.bg)
-    scene.fog = new THREE.Fog(PALETTE.bg, 150, 340)
+    scene.background = new THREE.Color('#161614')
+    scene.fog = new THREE.Fog('#161614', 150, 340)
 
     camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 1000)
     camera.position.set(0, 66, 84)
@@ -453,20 +440,20 @@ export function useCityMap3d() {
     controls.maxPolarAngle = 1.35
     controls.target.set(0, 0, 0)
 
-    const ambient = new THREE.AmbientLight(PALETTE.ambient, 1.15)
+    const ambient = new THREE.AmbientLight('#9a9486', 1.15)
     scene.add(ambient)
-    const sun = new THREE.DirectionalLight(PALETTE.sun, 1.5)
+    const sun = new THREE.DirectionalLight('#d6d1c4', 1.2)
     sun.position.set(60, 90, 40)
     scene.add(sun)
-    const fill = new THREE.DirectionalLight(PALETTE.fill, 0.8)
+    const fill = new THREE.DirectionalLight('#4a4a40', 0.6)
     fill.position.set(-70, 40, -50)
     scene.add(fill)
 
-    // 淡墨透视网格地面：延展入雾（与首页同款氛围）
-    const grid = new THREE.GridHelper(460, 46, new THREE.Color(PALETTE.gridCenter), new THREE.Color(PALETTE.gridLine))
+    // 暗灰宣纸底纹网格
+    const grid = new THREE.GridHelper(460, 46, new THREE.Color('#2f2f2a'), new THREE.Color('#2f2f2a'))
     grid.position.y = -7
     grid.material.transparent = true
-    grid.material.opacity = PALETTE.gridOpacity
+    grid.material.opacity = 0.18
     scene.add(grid)
 
     mapRoot = new THREE.Group()
@@ -486,7 +473,7 @@ export function useCityMap3d() {
     refl.traverse((o) => {
       if (o.isMesh && o.userData.district) {
         o.material = reg(new THREE.MeshBasicMaterial({
-          color: new THREE.Color(city.color), transparent: true, opacity: 0.08, depthWrite: false,
+          color: new THREE.Color('#4a4a40'), transparent: true, opacity: 0.06, depthWrite: false,
         }))
       } else {
         o.visible = false
@@ -507,7 +494,7 @@ export function useCityMap3d() {
 
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), PALETTE.bloom, 0.4, 0.38))
+    // 水墨版移除 Bloom：不发光，只保留 RenderPass + sRGB 输出
     composer.addPass(new OutputPass())
 
     bindPicking(renderer.domElement, { onPick, onHoverSpot })

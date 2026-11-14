@@ -231,13 +231,6 @@ a:hover {
    8. 业务组件：统一暗宣纸水墨风
    ============================================================ */
 
-/* ---------- 8.0 3D 画面墨色化 ----------
-   红线要求不改 3D 代码：仅在 canvas 上加 CSS 滤镜，把科技青蓝压成
-   低饱和暖灰，使 3D 场景与暗宣纸 UI 统一为墨色。 */
-#app canvas {
-  filter: grayscale(0.85) sepia(0.18) saturate(0.4) brightness(0.9) contrast(1.08);
-}
-
 /* ---------- 8.1 问答面板 ChatPanel ---------- */
 #app .chat-root .panel {
   background: var(--ink-panel);
