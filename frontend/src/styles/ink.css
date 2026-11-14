@@ -10,7 +10,7 @@
   --bg-panel: var(--ink-panel);
   --text-main: var(--ink-text);
   --text-dim: var(--ink-text-2);
-  --accent: var(--ink-text-2); /* 交互不再使用高饱和色，朱砂只留给印章/关键文字 */
+  --accent: var(--ink-blue); /* 交互主色统一为石青 */
 
   /* Element Plus 交互主色：竹青，含 hover/禁用派生色 */
   --el-color-primary: var(--ink-bamboo);
@@ -37,13 +37,18 @@ body,
   font-family: var(--ink-font-title);
 }
 
-/* ---------- 2. 全局去发光 / 去毛玻璃 / 去高光 ---------- */
+/* ---------- 2. 全局扁平化（宣纸亮色） ---------- */
 #app,
 #app * {
-  text-shadow: none !important;
+  text-shadow: none;
+  box-shadow: none !important;
+}
+
+#app button,
+#app [role='button'],
+#app a {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  box-shadow: none !important;
 }
 
 /* ---------- 3. 滚动条：墨色细条 ---------- */
@@ -63,7 +68,7 @@ body,
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-text-2);
+  background: var(--ink-blue);
 }
 
 * {
@@ -75,11 +80,11 @@ body,
 /* ---------- 4. 选中 / 链接 / 焦点 ---------- */
 ::selection {
   background: var(--ink-bamboo);
-  color: var(--ink-bg);
+  color: #ffffff;
 }
 
 a {
-  color: var(--ink-text);
+  color: var(--ink-blue);
   text-decoration-color: var(--ink-line);
   transition: color 160ms var(--ink-ease);
 }
@@ -89,7 +94,7 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px dashed var(--ink-bamboo);
+  outline: 2px dashed var(--ink-blue);
   outline-offset: 2px;
 }
 
@@ -99,7 +104,7 @@ a:hover {
   color: var(--ink-text);
   border: 1px solid var(--ink-line);
   border-radius: 5px 9px 6px 8px / 8px 6px 9px 5px;
-  background-color: transparent;
+  background-color: rgba(255, 255, 255, 0.55);
   background-image: none;
   transition:
     background-color 160ms var(--ink-ease),
@@ -110,9 +115,12 @@ a:hover {
 
 #app button:hover:not(:disabled),
 #app [role='button']:hover {
-  background-color: color-mix(in srgb, var(--ink-text) 10%, transparent);
-  border-color: var(--ink-line);
+  border-color: var(--ink-blue);
   color: var(--ink-text);
+  background-color: rgba(255, 255, 255, 0.7);
+  background-image:
+    radial-gradient(120% 120% at 20% 20%, color-mix(in srgb, var(--ink-bamboo) 22%, transparent), transparent 65%),
+    radial-gradient(120% 120% at 80% 80%, color-mix(in srgb, var(--ink-blue) 18%, transparent), transparent 68%);
 }
 
 #app button:active:not(:disabled),
@@ -120,13 +128,13 @@ a:hover {
   scale: 0.98;
 }
 
-/* 点击水波纹：淡灰墨晕，径向渐变软边，320ms 消散 */
+/* 点击水波纹：淡青绿墨晕，径向渐变软边，320ms 消散 */
 .ink-ripple-wave {
   position: absolute;
   z-index: 0;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--ink-text) 22%, transparent) 0%, transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink-blue) 24%, transparent) 0%, transparent 68%);
   animation: ink-ripple 320ms var(--ink-ease) forwards;
 }
 
@@ -143,15 +151,15 @@ a:hover {
 
 /* ---------- 6. 工具类 ---------- */
 
-/* 宣纸面板：纯色暖黑 + 1px 实线 + 四角回纹（纯 CSS，无毛玻璃/无阴影） */
+/* 宣纸面板：白色 42% 透明度 + 1px 墨线 + 四角回纹 + 轻微模糊 */
 .ink-panel {
   position: relative;
   background: var(--ink-panel);
   border: 1px solid var(--ink-line);
   border-radius: 3px 12px 4px 10px / 10px 4px 12px 3px;
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .ink-panel::before,
@@ -209,7 +217,7 @@ a:hover {
   height: 22px;
   border-radius: 2px;
   background: var(--ink-seal);
-  color: var(--ink-text);
+  color: #fffaf0;
   font-size: 10px;
   line-height: 1;
   transform: rotate(-2deg);
@@ -236,6 +244,8 @@ a:hover {
   background: var(--ink-panel);
   border: 1px solid var(--ink-line);
   border-radius: 3px 12px 4px 10px / 10px 4px 12px 3px;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 #app .chat-root .p-head {
@@ -244,7 +254,7 @@ a:hover {
 
 #app .chat-root .p-avatar {
   background: var(--ink-seal);
-  color: var(--ink-text);
+  color: #fffaf0;
   border-radius: 2px;
 }
 
@@ -347,8 +357,8 @@ a:hover {
 #app .chat-root .plan-card {
   position: relative;
   border: 0;
-  border-top: 2px solid var(--ink-bg);
-  border-bottom: 2px solid var(--ink-bg);
+  border-top: 2px solid var(--ink-line);
+  border-bottom: 2px solid var(--ink-line);
   border-radius: 0;
   background-color: var(--ink-paper);
   background-image: var(--ink-noise);
@@ -385,7 +395,7 @@ a:hover {
 }
 
 #app .chat-root .pd-spot {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.4);
   border: 1px solid var(--ink-line);
   border-radius: 3px 6px 4px 7px;
   color: var(--ink-text);
@@ -413,36 +423,39 @@ a:hover {
 
 #app .chat-root .p-cam,
 #app .chat-root .p-mic {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 #app .chat-root .p-input {
   border: 1px solid var(--ink-line);
   border-radius: 4px 8px 5px 7px;
-  background: var(--ink-bg-2);
+  background: rgba(255, 255, 255, 0.65);
   color: var(--ink-text);
 }
 
 #app .chat-root .p-input:focus {
-  border-color: var(--ink-bamboo);
+  border-color: var(--ink-blue);
 }
 
 #app .chat-root .p-send {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   color: var(--ink-text);
 }
 
 #app .chat-root .p-send:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--ink-text) 10%, transparent);
-  border-color: var(--ink-line);
+  border-color: var(--ink-blue);
   color: var(--ink-text);
+  background-color: rgba(255, 255, 255, 0.7);
+  background-image:
+    radial-gradient(120% 120% at 20% 20%, color-mix(in srgb, var(--ink-bamboo) 22%, transparent), transparent 65%),
+    radial-gradient(120% 120% at 80% 80%, color-mix(in srgb, var(--ink-blue) 18%, transparent), transparent 68%);
 }
 
 /* 录音态：朱砂实底墨块，取消原扩散光晕 */
 #app .chat-root .p-foot .p-mic.listening {
   background: var(--ink-accent);
   border-color: var(--ink-accent);
-  color: var(--ink-text);
+  color: #fffaf0;
   animation: none;
 }
 
@@ -467,16 +480,18 @@ a:hover {
   border: 1px solid var(--ink-line);
   border-radius: 3px 9px 4px 8px;
   background: var(--ink-panel);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 #app .narrator .n-avatar {
   background: var(--ink-seal);
-  color: var(--ink-text);
+  color: #fffaf0;
   border-radius: 2px;
 }
 
 #app .narrator .n-btn {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   color: var(--ink-text);
 }
 
@@ -538,16 +553,19 @@ a:hover {
   background: var(--ink-panel);
   border: 1px solid var(--ink-line);
   border-radius: 3px 12px 4px 10px / 10px 4px 12px 3px;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 #app .attraction-view .hero-meta h1 {
   color: var(--ink-text);
+  text-shadow: 0 2px 16px rgba(244, 240, 230, 0.9);
 }
 
-/* 城市徽记：改为朱砂方印式标签，去掉原胶囊与内联色 */
+/* 城市徽记：朱砂方印式标签 */
 #app .attraction-view .city-badge {
   background: var(--ink-accent) !important;
-  color: var(--ink-text);
+  color: #fffaf0;
   border-radius: 2px 6px 3px 5px;
 }
 
@@ -598,19 +616,19 @@ a:hover {
 
 #app .attraction-view .back-btn,
 #app .attraction-view .unawaken-btn {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   color: var(--ink-text);
 }
 
 #app .attraction-view .awaken-btn {
   border: 1px solid var(--ink-line);
-  background: transparent;
+  background: rgba(255, 255, 255, 0.45);
   color: var(--ink-text-2);
 }
 
 #app .attraction-view .awaken-btn.active {
   border-color: var(--ink-bamboo);
-  background: color-mix(in srgb, var(--ink-bamboo) 12%, transparent);
+  background: color-mix(in srgb, var(--ink-bamboo) 14%, rgba(255, 255, 255, 0.7));
   color: var(--ink-text);
 }
 
@@ -677,13 +695,13 @@ a:hover {
 }
 
 #app .city-map .back-btn {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   color: var(--ink-text);
 }
 
 #app .city-map .spot-item {
   position: relative;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.5);
   border: 1px solid var(--ink-line);
   border-radius: 4px 9px 5px 8px;
   color: var(--ink-text);
@@ -703,8 +721,11 @@ a:hover {
 
 #app .city-map .spot-item:hover,
 #app .city-map .spot-item:focus-visible {
-  background-color: color-mix(in srgb, var(--ink-text) 10%, transparent);
-  border-color: var(--ink-line);
+  border-color: var(--ink-blue);
+  background-color: rgba(255, 255, 255, 0.72);
+  background-image:
+    radial-gradient(120% 120% at 20% 20%, color-mix(in srgb, var(--ink-bamboo) 20%, transparent), transparent 65%),
+    radial-gradient(120% 120% at 80% 80%, color-mix(in srgb, var(--ink-blue) 16%, transparent), transparent 68%);
 }
 
 #app .city-map .spot-item:hover::before,
@@ -725,6 +746,8 @@ a:hover {
   background: var(--ink-panel);
   border: 1px solid var(--ink-line);
   border-radius: 3px 12px 4px 10px / 10px 4px 12px 3px;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 #app .screen-root .panel h2 {
@@ -736,7 +759,7 @@ a:hover {
 }
 
 #app .screen-root .panel .switch {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   border: 1px solid var(--ink-line);
   border-radius: 3px 6px 4px 7px;
 }
@@ -776,7 +799,7 @@ a:hover {
 }
 
 #app .screen-root .back {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   color: var(--ink-text);
 }
 
@@ -813,12 +836,14 @@ a:hover {
   pointer-events: none;
 }
 
-/* 3D CSS2D 标牌：暗宣纸块，去掉发光描边 */
+/* 3D CSS2D 标牌：宣纸白块 + 墨线 */
 #app .gx-label {
-  background: var(--ink-panel);
+  background: rgba(255, 255, 255, 0.82);
   border: 1px solid var(--ink-line);
   border-radius: 2px;
   color: var(--ink-text);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 #app .gx-label b {
@@ -829,6 +854,21 @@ a:hover {
   color: var(--ink-bamboo);
 }
 
+/* 省图/城市图 CSS2D 地名：深墨字，去发光 */
+#app .gx-map-label {
+  color: var(--ink-text);
+  text-shadow: none;
+}
+
+#app .gx-map-label.four {
+  color: var(--ink-blue);
+}
+
+#app .gx-spot-label {
+  color: var(--ink-text);
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+}
+
 /* ---------- 8.6 首屏遮罩 HomeView ---------- */
 #app .boot-overlay {
   background: var(--ink-bg);
@@ -836,7 +876,7 @@ a:hover {
 
 #app .boot-overlay .boot-ring {
   border-color: var(--ink-line);
-  border-top-color: var(--ink-text);
+  border-top-color: var(--ink-blue);
 }
 
 #app .boot-overlay .boot-text {

@@ -20,7 +20,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
+import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, makeWaterTexture, normalizeRingWinding } from './useGuangxiMap3d'
 import { createStatsPanel } from './useStatsPanel'
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
@@ -91,11 +91,11 @@ export function useCityMap3d() {
   function buildDistricts(geojson, project, city) {
     const terrain = reg(makeTerrainTexture())
     const cityColor = new THREE.Color(city.color)
-    // 侧壁：暗墨渐变（底更深、顶稍亮），取消城市色发光棱线
+    // 侧壁：青绿山水渐变（底略深、顶浅），顶棱深墨线
     const sideMat = reg(makeSideMaterial(DEPTH))
-    const edgeColor = '#333330'
+    const edgeColor = '#2b2b2b'
 
-    // 顶面共享材质：vertex colors 承载区县明度错落，整体哑光无高光
+    // 顶面共享材质：vertex colors 承载区县青绿明度错落，哑光无高光
     const topMat = reg(new THREE.MeshPhongMaterial({
       color: new THREE.Color('#ffffff'),
       vertexColors: true,
@@ -110,9 +110,9 @@ export function useCityMap3d() {
       const name = f.properties.name || ''
       const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
 
-      // 区县明度错落：暖灰墨色为底，只掺入一成城市色相
-      const tint = new THREE.Color('#8a8272').lerp(cityColor, 0.12)
-      tint.offsetHSL(0, 0, ((idx % 4) - 1.5) * 0.01)
+      // 区县青绿明度错落：石绿/浅青交替，废弃暗红/深褐
+      const INK_TINTS = ['#a9cdb8', '#c3ddcf', '#9fc7b6', '#b7d8d5']
+      const tint = new THREE.Color(INK_TINTS[idx % INK_TINTS.length])
 
       polys.forEach((poly) => {
         const geo = new THREE.ExtrudeGeometry(polygonToShape(poly, project), {
@@ -156,7 +156,7 @@ export function useCityMap3d() {
       edgeGeos.forEach((g) => g.dispose())
       mapRoot.add(new THREE.LineSegments(
         mergedEdges,
-        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.9 })),
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color(edgeColor), transparent: true, opacity: 0.55 })),
       ))
     }
   }
@@ -181,8 +181,8 @@ export function useCityMap3d() {
       const beamMat = reg(new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide,
         uniforms: {
-          cBottom: { value: new THREE.Color('#5a2016') },
-          cTop: { value: new THREE.Color('#b4472f') },
+          cBottom: { value: new THREE.Color('#4a7c8e') },
+          cTop: { value: new THREE.Color('#9fc4cf') },
         },
         vertexShader: /* glsl */`
           varying float vY;
@@ -197,7 +197,7 @@ export function useCityMap3d() {
         fragmentShader: /* glsl */`
           uniform vec3 cBottom; uniform vec3 cTop; varying float vY;
           void main() {
-            gl_FragColor = vec4(mix(cBottom, cTop, pow(vY, 0.7)), clamp(0.05 + vY * 0.36, 0.0, 1.0));
+            gl_FragColor = vec4(mix(cBottom, cTop, pow(vY, 0.7)), clamp(0.04 + (1.0 - vY) * 0.3, 0.0, 1.0));
           }`,
       }))
 
@@ -328,6 +328,25 @@ export function useCityMap3d() {
     rippleGroup.visible = false
     layers.ripple = rippleGroup
     mapRoot.add(rippleGroup)
+
+    // 青绿水面：浅色水波纹平面 + 极淡等高线
+    const water = new THREE.Mesh(
+      reg(new THREE.PlaneGeometry(340, 340)),
+      reg(new THREE.MeshBasicMaterial({
+        map: reg(makeWaterTexture()), transparent: true, opacity: 0.92, depthWrite: false,
+      })),
+    )
+    water.position.z = -3.6
+    mapRoot.add(water)
+    ;[62, 78, 94].forEach((r) => {
+      const pts = new THREE.EllipseCurve(0, 0, r, r * 0.96).getPoints(140)
+      const line = new THREE.LineLoop(
+        reg(new THREE.BufferGeometry().setFromPoints(pts)),
+        reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#4a7c8e'), transparent: true, opacity: 0.1 })),
+      )
+      line.position.z = -3.2
+      mapRoot.add(line)
+    })
   }
 
   // ---------- 漂浮粒子（白色光点） ----------
@@ -417,11 +436,11 @@ export function useCityMap3d() {
     statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
-    scene.background = new THREE.Color('#161614')
-    scene.fog = new THREE.Fog('#161614', 150, 340)
+    scene.background = new THREE.Color('#f4f0e6')
+    scene.fog = new THREE.Fog('#dfe8e3', 120, 300)
 
-    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 1000)
-    camera.position.set(0, 66, 84)
+    camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 1000)
+    camera.position.set(0, 72, 92)
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
     // DPR 自适应（低端机流畅）：核数 ≤4 视为低端设备，压到 1.25；其余上限 1.75（原 2）
@@ -440,21 +459,15 @@ export function useCityMap3d() {
     controls.maxPolarAngle = 1.35
     controls.target.set(0, 0, 0)
 
-    const ambient = new THREE.AmbientLight('#9a9486', 1.15)
-    scene.add(ambient)
-    const sun = new THREE.DirectionalLight('#d6d1c4', 1.2)
+    // 白天青绿山水光照：半球光 + 环境光 + 暖白主光
+    scene.add(new THREE.HemisphereLight('#ffffff', '#cfd8cc', 0.9))
+    scene.add(new THREE.AmbientLight('#ffffff', 0.65))
+    const sun = new THREE.DirectionalLight('#fff8e8', 1.1)
     sun.position.set(60, 90, 40)
     scene.add(sun)
-    const fill = new THREE.DirectionalLight('#4a4a40', 0.6)
+    const fill = new THREE.DirectionalLight('#dfe8e3', 0.35)
     fill.position.set(-70, 40, -50)
     scene.add(fill)
-
-    // 暗灰宣纸底纹网格
-    const grid = new THREE.GridHelper(460, 46, new THREE.Color('#2f2f2a'), new THREE.Color('#2f2f2a'))
-    grid.position.y = -7
-    grid.material.transparent = true
-    grid.material.opacity = 0.18
-    scene.add(grid)
 
     mapRoot = new THREE.Group()
     mapRoot.rotation.x = -Math.PI / 2 // 局部 z 轴 = 世界高度轴
@@ -473,7 +486,7 @@ export function useCityMap3d() {
     refl.traverse((o) => {
       if (o.isMesh && o.userData.district) {
         o.material = reg(new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#4a4a40'), transparent: true, opacity: 0.06, depthWrite: false,
+          color: new THREE.Color('#8fb3a4'), transparent: true, opacity: 0.05, depthWrite: false,
         }))
       } else {
         o.visible = false

@@ -18,6 +18,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
+import { makeWaterTexture, makeTerrainTexture } from './useGuangxiMap3d'
 
 /** 14 市常住人口（2020 七普，万人）——光柱高度与标签数字的数据源 */
 export const CITY_POPULATION = {
@@ -56,9 +57,9 @@ function makeFlowTexture() {
   const g = c.getContext('2d')
   for (let i = 0; i < 2; i++) {
     const grad = g.createLinearGradient(i * 128, 0, i * 128 + 128, 0)
-    grad.addColorStop(0, 'rgba(214,209,196,0)')
-    grad.addColorStop(0.5, 'rgba(214,209,196,0.85)')
-    grad.addColorStop(1, 'rgba(214,209,196,0)')
+    grad.addColorStop(0, 'rgba(90,95,88,0)')
+    grad.addColorStop(0.5, 'rgba(90,95,88,0.85)')
+    grad.addColorStop(1, 'rgba(90,95,88,0)')
     g.fillStyle = grad
     g.fillRect(i * 128, 0, 128, 16)
   }
@@ -133,10 +134,11 @@ export function useGuangxiScreen() {
     mapRoot.rotation.x = -Math.PI / 2 // 局部 z 轴竖起为世界高度轴
     scene.add(mapRoot)
 
+    const terrain = reg(makeTerrainTexture())
     const topUniform = reg(new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#3a372e'), shininess: 0, specular: new THREE.Color('#000000'),
-    })) // "刷色图"关闭时的统一墨色顶面
-    const sideMat = reg(new THREE.MeshPhongMaterial({ color: new THREE.Color('#171712') }))
+      color: new THREE.Color('#ffffff'), map: terrain, shininess: 0, specular: new THREE.Color('#000000'),
+    })) // "刷色图"关闭时的统一青绿顶面
+    const sideMat = reg(new THREE.MeshPhongMaterial({ color: new THREE.Color('#7fa593') }))
 
     geojson.features.forEach((f, idx) => {
       const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
@@ -150,19 +152,20 @@ export function useGuangxiScreen() {
         const mesh = new THREE.Mesh(geo, [topUniform, sideMat])
         group.add(mesh)
 
-        // 暗墨描边：EdgesGeometry 按夹角过滤共面三角边，只留结构棱线
+        // 深墨描边：EdgesGeometry 按夹角过滤共面三角边，只留结构棱线
         const edges = new THREE.LineSegments(
           reg(new THREE.EdgesGeometry(geo, 30)),
-          reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#333330'), transparent: true, opacity: 0.9 })),
+          reg(new THREE.LineBasicMaterial({ color: new THREE.Color('#2b2b2b'), transparent: true, opacity: 0.7 })),
         )
         group.add(edges)
       })
 
-      // "刷色图"：每市顶面独立材质，按索引在墨绿-赭石-淡墨间刷色；关闭时回到统一墨色
+      // "刷色图"：每市顶面独立材质，在石绿-浅青间刷色；关闭时回到统一青绿
       if (center) {
+        const INK_TINTS = ['#b7d8c5', '#cbe3d6', '#a9cdb8', '#c3ddcf']
         const tinted = reg(new THREE.MeshPhongMaterial({
-          color: new THREE.Color().setHSL(0.1 + (idx % 5) * 0.02, 0.08, 0.17 + (idx % 4) * 0.015),
-          shininess: 0, specular: new THREE.Color('#000000'),
+          color: new THREE.Color(INK_TINTS[idx % INK_TINTS.length]),
+          map: terrain, shininess: 0, specular: new THREE.Color('#000000'),
         }))
         tinted.userData.plain = topUniform
         cityMeshes.push({ group, tinted, name })
@@ -179,7 +182,7 @@ export function useGuangxiScreen() {
     refl.traverse((o) => {
       if (o.isMesh) {
         o.material = reg(new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#4a4a40'), transparent: true, opacity: 0.08, depthWrite: false,
+          color: new THREE.Color('#8fb3a4'), transparent: true, opacity: 0.05, depthWrite: false,
         }))
       } else if (o.isLine) o.visible = false // 倒影不描边，更镜面
     })
@@ -256,8 +259,8 @@ export function useGuangxiScreen() {
       const mat = reg(new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide,
         uniforms: {
-          cBottom: { value: new THREE.Color('#5a2016') },
-          cTop: { value: new THREE.Color('#b4472f') },
+          cBottom: { value: new THREE.Color('#4a7c8e') },
+          cTop: { value: new THREE.Color('#8fb6c2') },
         },
         vertexShader: /* glsl */`
           varying float vY;
@@ -266,7 +269,7 @@ export function useGuangxiScreen() {
           uniform vec3 cBottom; uniform vec3 cTop; varying float vY;
           void main() {
             vec3 col = mix(cBottom, cTop, vY);
-            gl_FragColor = vec4(col, 0.05 + vY * 0.34); // 底部通透、顶部稍凝，整体低透明
+            gl_FragColor = vec4(col, 0.04 + (1.0 - vY) * 0.3); // 底部凝、顶部渐隐消散
           }`,
       }))
       const cylinder = new THREE.Mesh(geo, mat)
@@ -312,16 +315,16 @@ export function useGuangxiScreen() {
       const tube = new THREE.Mesh(
         reg(new THREE.TubeGeometry(curve, 72, 0.14, 8, false)),
         reg(new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#cfc9bb'), map: flowTex,
-          transparent: true, depthWrite: false, blending: THREE.NormalBlending, opacity: 0.5,
+          color: new THREE.Color('#6f7a74'), map: flowTex,
+          transparent: true, depthWrite: false, blending: THREE.NormalBlending, opacity: 0.6,
         })),
       )
       group.add(tube)
-      // 落点标记：淡墨小圈，去掉青色光环
+      // 落点标记：石青小圈，去掉青色光环
       const ring = new THREE.Mesh(
         reg(new THREE.RingGeometry(0.5, 0.72, 32)),
         reg(new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#8f8b80'), transparent: true, opacity: 0.25,
+          color: new THREE.Color('#4a7c8e'), transparent: true, opacity: 0.2,
           side: THREE.DoubleSide, depthWrite: false,
         })),
       )
@@ -403,13 +406,13 @@ export function useGuangxiScreen() {
     const w = container.clientWidth
     const h = container.clientHeight
 
-    // 场景与墨色背景
+    // 场景与宣纸背景
     scene = new THREE.Scene()
-    scene.background = new THREE.Color('#161614')
-    scene.fog = new THREE.Fog('#161614', 160, 340)
+    scene.background = new THREE.Color('#f4f0e6')
+    scene.fog = new THREE.Fog('#dfe8e3', 120, 300)
 
-    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 1000)
-    camera.position.set(0, 78, 96)
+    camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 1000)
+    camera.position.set(0, 84, 104)
 
     renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -430,13 +433,13 @@ export function useGuangxiScreen() {
     controls.maxPolarAngle = 1.35 // 不允许翻到地图底下
     controls.target.set(0, 0, 0)
 
-    // 灯光：环境光打底 + 平行光塑形（暖灰调，贴合水墨氛围）
-    const ambient = new THREE.AmbientLight('#9a9486', 1.15)
-    scene.add(ambient)
-    const sun = new THREE.DirectionalLight('#d6d1c4', 1.2)
+    // 白天青绿山水光照：半球光 + 环境光 + 暖白主光
+    scene.add(new THREE.HemisphereLight('#ffffff', '#cfd8cc', 0.9))
+    scene.add(new THREE.AmbientLight('#ffffff', 0.65))
+    const sun = new THREE.DirectionalLight('#fff8e8', 1.1)
     sun.position.set(60, 90, 40)
     scene.add(sun)
-    const fill = new THREE.DirectionalLight('#4a4a40', 0.6)
+    const fill = new THREE.DirectionalLight('#dfe8e3', 0.35)
     fill.position.set(-70, 40, -50)
     scene.add(fill)
 
@@ -449,6 +452,16 @@ export function useGuangxiScreen() {
     buildFlights(geojson, project)
     buildParticles()
     buildLabels(geojson, project)
+
+    // 青绿水面：让大屏地图浮在漓江水面上
+    const water = new THREE.Mesh(
+      reg(new THREE.PlaneGeometry(340, 340)),
+      reg(new THREE.MeshBasicMaterial({
+        map: reg(makeWaterTexture()), transparent: true, opacity: 0.92, depthWrite: false,
+      })),
+    )
+    water.position.z = -3.6
+    mapRoot.add(water)
 
     // 后期：Bloom 全局辉光（OutputPass 负责 sRGB 输出，缺了画面会发灰）。
     // strength 1.15/threshold 0.08 曾让全场近乎所有像素进辉光、观感刺眼（用户实锤），
