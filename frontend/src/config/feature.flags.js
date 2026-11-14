@@ -12,6 +12,9 @@ export default {
   voiceWelcome: true,   // hover/进入城市时欢迎语音"XX欢迎您"（speechSynthesis 本地方案）
   cityDrilldown: true,  // 城市下钻转场动画
 
+  // --- P3 视觉 ---
+  inkTheme: true,       // 暗墨留白水墨主题层：开启才加载 ink.css（关闭完全不生效，视觉回退深色科技风）
+
   // --- P2 智能 ---
   awakenVideo: true,    // "唤醒风景"：静照切 AI 图生视频（九景素材已预生成，点击懒加载+失败回退）
   ragChat: true,        // RAG 知识问答（stub 演示模式可用，配 Key 后走真实大模型）

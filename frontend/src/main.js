@@ -4,7 +4,14 @@ import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import App from './App.vue'
 import router from './router'
+import flags from './config/feature.flags'
 import './styles/main.css'
+
+// 暗墨留白主题层：仅在 inkTheme 开启时加载；关闭则 ink.css 完全不参与渲染，
+// 视觉完全回退到改造前的深色科技风（无需改动任何业务组件）
+if (flags.inkTheme) {
+  import('./styles/ink.css')
+}
 
 const app = createApp(App)
 const pinia = createPinia()
