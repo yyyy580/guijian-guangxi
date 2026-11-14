@@ -10,6 +10,8 @@
     <p class="n-subtitle" :class="{ live: loading || playing }">
       {{ subtitle || '点一下，桂桂把这里的景·史·情讲给你听' }}
     </p>
+    <!-- 水墨细墨线进度条：纯 CSS 驱动，随 live 状态显隐，不参与原有布局 -->
+    <i class="ink-narrator-progress" aria-hidden="true"></i>
   </div>
 </template>
 

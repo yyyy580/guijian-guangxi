@@ -1,16 +1,16 @@
 <template>
   <div class="chat-root">
-    <button v-if="!open" class="fab" @click="open = true">
-      <span class="fab-icon">💬</span>问一问
+    <button v-if="!open" class="fab ink-title" @click="open = true">
+      <span class="fab-icon">💬</span>问一问<span class="ink-seal" aria-hidden="true">桂</span>
     </button>
 
     <transition name="pop">
       <!-- 注意：transition 包裹层会隔断 v-if/v-else 链，这里必须独立 v-if -->
-      <section v-if="open" class="panel">
+      <section v-if="open" class="panel ink-panel">
         <header class="p-head">
           <span class="p-avatar">桂桂</span>
           <div class="p-title">
-            <strong>知识问答</strong>
+            <strong class="ink-title">知识问答<span class="ink-seal" aria-hidden="true">桂</span></strong>
             <small>基于四城九景内容库实时检索</small>
           </div>
           <button class="p-close" @click="close">×</button>
@@ -29,10 +29,12 @@
               <img v-if="m.image" :src="m.image" class="msg-img" alt="识景照片" />
               <div v-if="m.tools?.length" class="msg-tools">
                 <span v-for="(t, ti) in m.tools" :key="ti" class="tool-chip">
-                  🔧 {{ toolLabel(t.name) }}<span v-if="t.args">（{{ toolArgs(t) }}）</span>…
+                  <span class="tool-emoji">🔧</span> {{ toolLabel(t.name) }}<span v-if="t.args">（{{ toolArgs(t) }}）</span>…
+                  <span class="ink-tool-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 </span>
               </div>
               <div v-if="m.plan" class="plan-card">
+                <i class="ink-paper-texture" aria-hidden="true"></i>
                 <div class="plan-head">🗺️ {{ m.plan.days }} 天主题行程</div>
                 <div v-for="d in m.plan.itinerary" :key="d.day" class="plan-day">
                   <div class="pd-title">Day {{ d.day }} · {{ d.city }}</div>

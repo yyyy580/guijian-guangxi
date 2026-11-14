@@ -25,8 +25,9 @@
          loading 文案分两阶段（数据装载 → 场景构建），避免地图闪断 -->
     <Transition name="boot-fade">
       <div v-if="booting" class="boot-overlay">
+        <i class="ink-paper-texture" aria-hidden="true"></i>
         <div class="boot-ring"></div>
-        <p class="boot-text">{{ dataBoot ? '桂见广西 · 正在唤醒四城九景' : '桂见广西 · 正在构建 3D 地图' }}</p>
+        <p class="boot-text ink-title">{{ dataBoot ? '桂见广西 · 正在唤醒四城九景' : '桂见广西 · 正在构建 3D 地图' }}<i class="ink-boot-dot" aria-hidden="true"></i></p>
       </div>
     </Transition>
   </div>

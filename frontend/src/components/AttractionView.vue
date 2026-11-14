@@ -47,13 +47,15 @@
     <div class="content" :class="{ immersed: awakened }">
       <header class="hero-meta">
         <span class="city-badge" :style="{ background: cityColor }">{{ city.name }} · {{ city.colorName }}</span>
-        <h1>{{ attraction.name }}</h1>
+        <h1 class="ink-title">{{ attraction.name }}</h1>
         <p class="tags">
           <span v-for="t in attraction.tags" :key="t" class="tag">{{ t }}</span>
         </p>
       </header>
 
-      <section class="panel">
+      <section class="panel ink-panel">
+        <!-- 城市简称印章：邕/桂/百/北，由 ink.css 按 city.id 映射，纯装饰 -->
+        <span class="ink-seal ink-city-seal" :class="`ink-city-${city.id}`" aria-hidden="true"></span>
         <p class="summary">{{ attraction.summary }}</p>
 
         <el-tabs v-model="tab" class="story-tabs">

@@ -72,8 +72,54 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink-bamboo);
+  outline: 2px dashed var(--ink-bamboo);
   outline-offset: 2px;
+}
+
+/* ---------- 4.1 可点击元素统一反馈 ----------
+   hover：墨线 → 竹青 160ms；按下：整体 0.98（scale 独立属性，不覆盖既有 transform） */
+#app button,
+#app a,
+#app [role='button'],
+#app .el-tabs__item {
+  transition:
+    border-color 160ms var(--ink-ease),
+    background-color 160ms var(--ink-ease),
+    color 160ms var(--ink-ease),
+    scale 120ms var(--ink-ease);
+}
+
+#app button:hover:not(:disabled),
+#app a:hover,
+#app [role='button']:hover {
+  border-color: var(--ink-bamboo);
+}
+
+#app button:active:not(:disabled),
+#app a:active,
+#app [role='button']:active {
+  scale: 0.98;
+}
+
+/* 点击水波纹：inkRipple 指令注入的淡墨径向渐变，320ms 自动消散 */
+.ink-ripple-wave {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink-bamboo) 32%, transparent) 0%, transparent 68%);
+  animation: ink-ripple 320ms var(--ink-ease) forwards;
+}
+
+@keyframes ink-ripple {
+  from {
+    opacity: 0.85;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
 }
 
 /* ---------- 5. 可复用工具类 ---------- */
@@ -122,4 +168,695 @@ a:hover {
   line-height: 1;
   transform: rotate(-3deg);
   user-select: none;
+}
+
+/* ============================================================
+   6. 第二批业务组件水墨化
+   全部选择器以 #app 提权，确保覆盖组件 scoped 样式；
+   本文件仅在 inkTheme=true 时加载，关闭开关即整体回退。
+   ============================================================ */
+
+/* ---------- 6.0 装饰件显隐（覆盖 main.css 的默认隐藏） ---------- */
+#app .ink-seal { display: inline-flex; }
+#app .ink-tool-dots { display: inline-flex; }
+#app .ink-boot-dot { display: inline-block; }
+#app .ink-screen-side { display: block; }
+#app .ink-narrator-progress { display: block; }
+
+/* ---------- 6.1 问答面板 ChatPanel ---------- */
+#app .chat-root .panel {
+  border: 1px solid var(--ink-line);
+  border-radius: 18px 10px 16px 12px / 12px 16px 10px 18px;
+  background: var(--ink-paper);
+  box-shadow:
+    inset 0 0 28px var(--ink-paper),
+    0 24px 80px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#app .chat-root .p-head {
+  border-bottom: 1px solid var(--ink-line);
+}
+
+#app .chat-root .p-avatar {
+  background: var(--ink-bamboo);
+  color: var(--ink-bg);
+  font-family: var(--ink-font-title);
+}
+
+#app .chat-root .p-title strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#app .chat-root .p-title small {
+  color: var(--ink-text-2);
+}
+
+#app .chat-root .p-close {
+  border-color: var(--ink-line);
+  color: var(--ink-text);
+}
+
+#app .chat-root .p-close:hover {
+  background: var(--ink-seal);
+  border-color: var(--ink-seal);
+  color: var(--ink-text);
+}
+
+/* 悬浮入口「问一问」 */
+#app .chat-root .fab {
+  border: 1px solid var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text);
+  font-family: var(--ink-font-title);
+  letter-spacing: 0.08em;
+}
+
+#app .chat-root .fab:hover {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+/* 消息气泡：无实色填充，仅 1px 墨线 + 极浅纸底 */
+#app .chat-root .msg.user,
+#app .chat-root .msg.assistant {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 10px 14px 10px 14px;
+  background: var(--ink-paper);
+  color: var(--ink-text);
+}
+
+#app .chat-root .msg.user {
+  border-color: var(--ink-bamboo);
+}
+
+#app .chat-root .msg.assistant {
+  border-color: var(--ink-line);
+}
+
+#app .chat-root .msg-src span {
+  border-color: var(--ink-line);
+  color: var(--ink-bamboo);
+}
+
+#app .chat-root .t-dots i {
+  background: var(--ink-text-2);
+}
+
+/* 工具调用状态：短线飞白替代 emoji + 三枚墨点依次跳动 */
+#app .chat-root .tool-chip {
+  border: 1px dashed var(--ink-line);
+  background: transparent;
+  color: var(--ink-text-2);
+  animation: none;
+}
+
+#app .chat-root .tool-chip .tool-emoji {
+  display: none;
+}
+
+#app .chat-root .tool-chip::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ink-text-2), transparent);
+  transform: rotate(-18deg);
+}
+
+#app .chat-root .ink-tool-dots {
+  align-items: flex-end;
+  gap: 3px;
+  margin-left: 2px;
+}
+
+#app .chat-root .ink-tool-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-text-2);
+  animation: ink-dot-bounce 0.9s var(--ink-ease) infinite;
+}
+
+#app .chat-root .ink-tool-dots i:nth-child(2) { animation-delay: 0.15s; }
+#app .chat-root .ink-tool-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes ink-dot-bounce {
+  0%, 100% { transform: translateY(0); opacity: 0.35; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+
+/* 行程卡片：宣纸卷轴（上下横向墨线 + 竖排 Day 标记 + 美食赭石点） */
+#app .chat-root .plan-card {
+  position: relative;
+  border: none;
+  border-top: 1px solid var(--ink-line);
+  border-bottom: 1px solid var(--ink-line);
+  border-radius: 0;
+  background: var(--ink-paper);
+}
+
+#app .chat-root .plan-head {
+  background: transparent;
+  border-bottom: 1px solid var(--ink-line);
+  color: var(--ink-ochre);
+  font-family: var(--ink-font-title);
+  letter-spacing: 0.08em;
+}
+
+#app .chat-root .plan-day {
+  position: relative;
+  padding: 10px 12px 10px 40px;
+  border-bottom: 1px solid var(--ink-line);
+}
+
+#app .chat-root .plan-day:last-child {
+  border-bottom: none;
+}
+
+#app .chat-root .pd-title {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  margin: 0;
+  writing-mode: vertical-rl;
+  font-family: var(--ink-font-title);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-ochre);
+}
+
+#app .chat-root .pd-spot {
+  background: transparent;
+  border: 1px solid var(--ink-line);
+  color: var(--ink-text);
+}
+
+#app .chat-root .pd-meta:not(.pd-reason)::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--ink-ochre);
+  vertical-align: middle;
+}
+
+#app .chat-root .pd-reason {
+  color: var(--ink-text-2);
+}
+
+/* 输入区 */
+#app .chat-root .p-foot {
+  border-top: 1px solid var(--ink-line);
+}
+
+#app .chat-root .p-cam,
+#app .chat-root .p-mic {
+  border-color: var(--ink-line);
+  background: transparent;
+}
+
+#app .chat-root .p-cam:hover,
+#app .chat-root .p-mic:hover:not(:disabled) {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+#app .chat-root .p-input {
+  border-color: var(--ink-line);
+  background: transparent;
+  color: var(--ink-text);
+}
+
+#app .chat-root .p-input:focus {
+  border-color: var(--ink-bamboo);
+}
+
+#app .chat-root .p-send {
+  border: 1px solid var(--ink-bamboo);
+  background: var(--ink-bamboo);
+  color: var(--ink-bg);
+}
+
+#app .chat-root .p-send:hover:not(:disabled) {
+  border-color: var(--ink-ochre);
+  background: var(--ink-ochre);
+}
+
+/* 麦克风录音：印章红双层扩散波纹 1.6s，无位移 */
+#app .chat-root .p-foot .p-mic.listening {
+  border-color: var(--ink-seal);
+  background: var(--ink-paper);
+  animation: ink-mic-ripple 1.6s var(--ink-ease) infinite;
+}
+
+@keyframes ink-mic-ripple {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--ink-seal) 55%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--ink-seal) 30%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 8px transparent,
+      0 0 0 16px transparent;
+  }
+}
+
+/* ---------- 6.2 讲解员 NarratorBox ---------- */
+#app .narrator {
+  position: relative;
+  border: 1px solid var(--ink-line);
+  border-radius: 14px 8px 14px 8px;
+  background: var(--ink-paper);
+}
+
+#app .narrator .n-avatar {
+  background: var(--ink-bamboo);
+  color: var(--ink-bg);
+  font-family: var(--ink-font-title);
+}
+
+#app .narrator .n-btn {
+  border-color: var(--ink-line);
+  background: transparent;
+  color: var(--ink-bamboo);
+  font-family: var(--ink-font-title);
+}
+
+#app .narrator .n-btn:hover:not(:disabled) {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+#app .narrator .n-btn.stop {
+  border-color: var(--ink-seal);
+  background: transparent;
+  color: var(--ink-seal);
+}
+
+#app .narrator .n-subtitle {
+  font-family: var(--ink-font-title);
+  letter-spacing: 0.06em;
+  color: var(--ink-text);
+}
+
+#app .narrator .n-subtitle.live {
+  border-left: 2px solid var(--ink-bamboo);
+  animation: ink-subtitle-in 320ms var(--ink-ease) both;
+}
+
+@keyframes ink-subtitle-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 细墨线进度条：竹青渐变填充，讲解中显示 */
+#app .narrator .ink-narrator-progress {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink-line);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 160ms var(--ink-ease);
+}
+
+#app .narrator .n-subtitle.live + .ink-narrator-progress {
+  opacity: 1;
+}
+
+#app .narrator .ink-narrator-progress::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--ink-bamboo) 60%, var(--ink-bamboo));
+  animation: ink-progress-slide 2.4s var(--ink-ease) infinite;
+}
+
+@keyframes ink-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(260%); }
+}
+
+/* ---------- 6.3 景点卡片 AttractionView ---------- */
+#app .attraction-view .panel.ink-panel {
+  position: relative;
+  padding: 24px;
+  border: 1px solid var(--ink-line);
+  border-radius: 18px 10px 16px 12px / 12px 16px 10px 18px;
+  background: var(--ink-paper);
+  box-shadow: inset 0 0 28px var(--ink-paper);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* 回纹四角：上下两条伪元素各带左右竖直短线 */
+#app .attraction-view .panel.ink-panel::before,
+#app .attraction-view .panel.ink-panel::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-left: 1px solid var(--ink-ochre);
+  border-right: 1px solid var(--ink-ochre);
+  opacity: 0.75;
+}
+
+#app .attraction-view .panel.ink-panel::before {
+  top: 6px;
+  border-top: 1px solid var(--ink-ochre);
+}
+
+#app .attraction-view .panel.ink-panel::after {
+  bottom: 6px;
+  border-bottom: 1px solid var(--ink-ochre);
+}
+
+/* 城市简称印章：邕/桂/百/北 */
+#app .attraction-view .ink-city-seal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+}
+
+#app .attraction-view .ink-city-seal::after {
+  font-family: var(--ink-font-title);
+}
+
+#app .attraction-view .ink-city-nanning.ink-city-seal::after { content: '邕'; }
+#app .attraction-view .ink-city-guilin.ink-city-seal::after { content: '桂'; }
+#app .attraction-view .ink-city-baise.ink-city-seal::after { content: '百'; }
+#app .attraction-view .ink-city-beihai.ink-city-seal::after { content: '北'; }
+
+/* 标签页选中态：2px 竹青墨线 + 印章红圆点 */
+#app .attraction-view .story-tabs .el-tabs__item {
+  position: relative;
+  font-family: var(--ink-font-title);
+  letter-spacing: 0.06em;
+}
+
+#app .attraction-view .story-tabs .el-tabs__active-bar {
+  height: 2px;
+  background-color: var(--ink-bamboo);
+}
+
+#app .attraction-view .story-tabs .el-tabs__item.is-active {
+  color: var(--ink-bamboo);
+}
+
+#app .attraction-view .story-tabs .el-tabs__item.is-active::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-seal);
+}
+
+#app .attraction-view .story-tabs .el-tabs__nav-wrap::after {
+  background-color: var(--ink-line);
+}
+
+#app .attraction-view .summary {
+  border-bottom: 1px solid var(--ink-line);
+  color: var(--ink-text);
+}
+
+#app .attraction-view .story-tabs p {
+  color: var(--ink-text);
+}
+
+#app .attraction-view .tag {
+  border-color: var(--ink-line);
+  color: var(--ink-text-2);
+  background: var(--ink-paper);
+}
+
+#app .attraction-view .back-btn {
+  border-color: var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text);
+}
+
+#app .attraction-view .back-btn:hover {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+#app .attraction-view .unawaken-btn {
+  border-color: var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text);
+}
+
+#app .attraction-view .unawaken-btn:hover {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+#app .attraction-view .awaken-btn {
+  border: 1px dashed var(--ink-line);
+  background: transparent;
+  color: var(--ink-text-2);
+}
+
+#app .attraction-view .awaken-btn:hover:not(:disabled) {
+  border-color: var(--ink-bamboo);
+  background: var(--ink-paper);
+  color: var(--ink-text);
+}
+
+#app .attraction-view .awaken-btn.active {
+  border-style: solid;
+  border-color: var(--ink-bamboo);
+  background: var(--ink-paper);
+  color: var(--ink-text);
+}
+
+#app .attraction-view .awaken-btn em {
+  color: var(--ink-bamboo);
+}
+
+/* ---------- 6.4 城市地图 CityMap ---------- */
+#app .city-map .hint.ink-panel {
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: var(--ink-text-2);
+}
+
+#app .city-map .spot-tip.ink-panel {
+  background: var(--ink-panel);
+  border: 1px solid var(--ink-line);
+  border-radius: 10px 4px 10px 4px;
+}
+
+#app .city-map .spot-tip b {
+  color: var(--ink-bamboo);
+}
+
+#app .city-map .back-btn {
+  border-color: var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text);
+}
+
+#app .city-map .back-btn:hover {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+#app .city-map .spot-item {
+  border: 1px solid var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text);
+}
+
+#app .city-map .spot-item:hover,
+#app .city-map .spot-item:focus-visible {
+  border-color: var(--ink-bamboo);
+  background: var(--ink-paper);
+  box-shadow: inset 3px 0 0 0 var(--ink-bamboo);
+}
+
+#app .city-map .spot-item .tags {
+  color: var(--ink-text-2);
+}
+
+/* ---------- 6.5 数据大屏 ScreenView ---------- */
+#app .screen-root .panel.ink-panel {
+  background: var(--ink-paper);
+  border: 1px solid var(--ink-line);
+  border-radius: 16px 8px 16px 8px;
+  box-shadow: inset 0 0 28px var(--ink-paper);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#app .screen-root .panel h2 {
+  color: var(--ink-bamboo);
+  font-family: var(--ink-font-title);
+}
+
+#app .screen-root .panel .row-name {
+  color: var(--ink-text-2);
+}
+
+#app .screen-root .panel .switch {
+  border-color: var(--ink-line);
+  background: transparent;
+}
+
+#app .screen-root .panel .switch:hover:not(.on) {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+}
+
+#app .screen-root .panel .switch .knob {
+  background: var(--ink-text-2);
+}
+
+#app .screen-root .panel .switch.on {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-bamboo) 22%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ink-bamboo) 45%, transparent);
+}
+
+#app .screen-root .panel .switch.on .knob {
+  background: var(--ink-bamboo);
+  box-shadow: 0 0 8px var(--ink-bamboo);
+}
+
+/* 开启态右上角印章红点 */
+#app .screen-root .panel .switch.on::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-seal);
+}
+
+#app .screen-root .panel-tip {
+  color: var(--ink-text-2);
+  border-top-color: var(--ink-line);
+}
+
+#app .screen-root .panel::before,
+#app .screen-root .panel::after {
+  border-color: var(--ink-bamboo);
+}
+
+#app .screen-root .back {
+  border-color: var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-bamboo);
+}
+
+#app .screen-root .back:hover {
+  border-color: var(--ink-bamboo);
+  background: color-mix(in srgb, var(--ink-text) 20%, transparent);
+  color: var(--ink-text);
+}
+
+/* 竖排淡墨装饰字「山水广西」 */
+#app .screen-root .ink-screen-side {
+  position: absolute;
+  top: 112px;
+  left: 30px;
+  z-index: 9;
+  writing-mode: vertical-rl;
+  font-family: var(--ink-font-title);
+  font-size: 22px;
+  letter-spacing: 0.35em;
+  color: var(--ink-text-2);
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+#app .screen-root .hd h1 {
+  color: var(--ink-text);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--ink-bamboo) 55%, transparent);
+}
+
+#app .screen-root .hd-line {
+  background: linear-gradient(90deg, transparent, var(--ink-bamboo));
+}
+
+#app .screen-root .ft {
+  border-color: var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text-2);
+}
+
+#app .screen-root .ft i {
+  background: var(--ink-bamboo);
+  box-shadow: 0 0 6px var(--ink-bamboo);
+}
+
+/* ---------- 6.6 首屏遮罩 HomeView ---------- */
+#app .boot-overlay {
+  background: var(--ink-bg);
+}
+
+#app .boot-overlay .boot-ring {
+  border-color: var(--ink-line);
+  border-top-color: var(--ink-bamboo);
+}
+
+#app .boot-overlay .boot-text {
+  color: var(--ink-text-2);
+}
+
+#app .boot-overlay .ink-boot-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: 10px;
+  border-radius: 50%;
+  background: var(--ink-seal);
+  vertical-align: middle;
+  animation: ink-boot-breathe 1.6s var(--ink-ease) infinite;
+}
+
+@keyframes ink-boot-breathe {
+  0%, 100% { opacity: 0.35; scale: 0.85; }
+  50% { opacity: 1; scale: 1.15; }
+}
+
+/* 墨晕消散：径向 mask 自中心向外扩大 + opacity，总时长 500ms */
+#app .boot-fade-leave-active {
+  transition:
+    opacity 500ms var(--ink-ease),
+    -webkit-mask-size 500ms var(--ink-ease),
+    mask-size 500ms var(--ink-ease);
+  -webkit-mask-image: radial-gradient(circle, transparent 30%, #000 68%);
+  mask-image: radial-gradient(circle, transparent 30%, #000 68%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+#app .boot-fade-leave-to {
+  opacity: 0;
+  -webkit-mask-size: 320% 320%;
+  mask-size: 320% 320%;
 }

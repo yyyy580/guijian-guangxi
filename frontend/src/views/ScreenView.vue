@@ -14,11 +14,14 @@
       <div class="hd-line"></div>
     </header>
 
+    <!-- 竖排淡墨装饰字：绝对定位，不占用文档流 -->
+    <div class="ink-screen-side" aria-hidden="true">山水广西</div>
+
     <!-- 返回文旅首页 -->
     <button class="back" @click="$router.push('/')">‹ 返回首页</button>
 
     <!-- 右侧悬浮控制面板：开关与 Three.js 对象 visible 双向同步 -->
-    <aside class="panel">
+    <aside class="panel ink-panel">
       <h2>图层控制</h2>
       <label v-for="item in switchItems" :key="item.key" class="row">
         <span class="row-name">{{ item.name }}</span>

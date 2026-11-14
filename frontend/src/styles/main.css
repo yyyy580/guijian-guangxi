@@ -65,3 +65,15 @@ body {
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* 旧版 Edge */
 }
+
+/* ---------- 水墨装饰件默认隐藏 ----------
+   ink.css 仅在 inkTheme=true 时加载；关闭开关后这些装饰件必须不可见，
+   保证业务组件视觉完全回退到改造前的深色科技风。 */
+.ink-seal,
+.ink-tool-dots,
+.ink-boot-dot,
+.ink-screen-side,
+.ink-narrator-progress {
+  display: none;
+}
+

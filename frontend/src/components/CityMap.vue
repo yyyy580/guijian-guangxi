@@ -9,7 +9,7 @@
     <!-- 景点 hover 跟随提示 -->
     <div
       v-show="tooltip.show"
-      class="spot-tip"
+      class="spot-tip ink-panel"
       :style="{ left: tooltip.x + 14 + 'px', top: tooltip.y + 14 + 'px' }"
     >
       <b>{{ tooltip.name }}</b>
@@ -42,7 +42,7 @@
         <p>{{ city.slogan }}</p>
       </div>
       <div class="hud-right">
-        <p class="hint">拖动旋转 · 点击景点光柱，查看它的故事</p>
+        <p class="hint ink-panel">拖动旋转 · 点击景点光柱，查看它的故事</p>
       </div>
     </header>
   </div>
