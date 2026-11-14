@@ -22,7 +22,6 @@ import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
-import { createLightingRig } from './useLighting'
 import { createStatsPanel } from './useStatsPanel'
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
@@ -35,10 +34,8 @@ export function useCityMap3d() {
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
   let mapRoot = null
   let statsPanel = null // dev-only 性能面板（FPS/draw calls）
-  let lightingRig = null // 时间光照装置（applyTheme GSAP 过渡）
   let flyTween = null    // 景点飞行运镜（进行中时新点击先打断）
   const layers = {}        // { reflection, ringFx, ripple, beams, particles, beamInst }
-  const beamMats = []      // 景点光柱 ShaderMaterial（夜晚发光倍率调节）
   const flowTextures = []
   const rippleRings = []
   const spinLoops = []     // 旋转部件：刻度环 / 亮弧
@@ -192,7 +189,6 @@ export function useCityMap3d() {
         uniforms: {
           cBottom: { value: cityColor.clone().multiplyScalar(0.4) },
           cTop: { value: new THREE.Color('#eaffff') },
-          uBoost: { value: 1.0 }, // 时间光照倍率：夜晚 1.35 更亮，清晨 0.9 柔和
         },
         vertexShader: /* glsl */`
           varying float vY;
@@ -205,13 +201,11 @@ export function useCityMap3d() {
             gl_Position = projectionMatrix * modelViewMatrix * p;
           }`,
         fragmentShader: /* glsl */`
-          uniform vec3 cBottom; uniform vec3 cTop; uniform float uBoost; varying float vY;
+          uniform vec3 cBottom; uniform vec3 cTop; varying float vY;
           void main() {
-            vec3 col = mix(cBottom, cTop, pow(vY, 0.7)) * uBoost;
-            gl_FragColor = vec4(col, clamp(0.16 * uBoost + vY * 0.78 * uBoost, 0.0, 1.0));
+            gl_FragColor = vec4(mix(cBottom, cTop, pow(vY, 0.7)), clamp(0.16 + vY * 0.78, 0.0, 1.0));
           }`,
       }))
-      beamMats.push(beamMat)
 
       const beams = reg(new THREE.InstancedMesh(beamGeo, beamMat, items.length))
       // 透明拾取球 InstancedMesh：光柱太细难点中，大半径隐形球兜底点击
@@ -500,12 +494,8 @@ export function useCityMap3d() {
 
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.4, 0.38)
-    composer.addPass(bloomPass)
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.4, 0.38))
     composer.addPass(new OutputPass())
-
-    // 时间光照装置：主题切换 GSAP 1.5s 过渡（灯光/背景/雾/Bloom/光柱倍率/网格亮度）
-    lightingRig = createLightingRig({ scene, ambient, sun, fill, grid, bloomPass, beamMats })
 
     bindPicking(renderer.domElement, { onPick, onHoverSpot })
 
@@ -583,11 +573,6 @@ export function useCityMap3d() {
     })
   }
 
-  /** 时间光照主题切换（CityMap HUD / store 同步驱动） */
-  function setLightTheme(key, opts) {
-    lightingRig?.applyTheme(key, opts)
-  }
-
   /** 完整销毁（几何/材质/贴图/渲染器/DOM/监听） */
   function dispose(container, labelEl) {
     cancelAnimationFrame(rafId)
@@ -596,8 +581,6 @@ export function useCityMap3d() {
     statsPanel = null
     flyTween?.kill()
     flyTween = null
-    lightingRig?.dispose()
-    lightingRig = null
     controls?.dispose()
     scene?.traverse((o) => {
       o.geometry?.dispose?.()
@@ -626,8 +609,7 @@ export function useCityMap3d() {
     flowTextures.length = 0
     rippleRings.length = 0
     spinLoops.length = 0
-    beamMats.length = 0
   }
 
-  return { init, dispose, flyTo, setLightTheme }
+  return { init, dispose, flyTo }
 }

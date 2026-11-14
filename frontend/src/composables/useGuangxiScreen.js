@@ -19,7 +19,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
-import { createLightingRig } from './useLighting'
 
 /** 14 市常住人口（2020 七普，万人）——光柱高度与标签数字的数据源 */
 export const CITY_POPULATION = {
@@ -74,7 +73,6 @@ function makeFlowTexture() {
 export function useGuangxiScreen() {
   // Three 核心对象句柄（init 后填充）
   let scene, camera, renderer, labelRenderer, composer, controls, rafId = 0
-  let lightingRig = null // 时间光照装置（与大屏视图共用主题）
   let mapRoot = null                 // 整个地图根组（局部 xy=平面，z=高度轴）
   const layers = {}                  // 特效分层：{ beams, flights, particles, reflection, ripple, outline }
   const labelObjects = []            // CSS2D 城市标牌
@@ -476,9 +474,6 @@ export function useGuangxiScreen() {
     container.__gxOnResize = onResize
 
     animate(new THREE.Clock(), bloomPass)
-
-    // 时间光照装置：与城市图共用主题（store.lightingTheme 手动切换同步驱动）
-    lightingRig = createLightingRig({ scene, ambient, sun, fill, bloomPass })
     return { setLayerVisible, setColorMode }
   }
 
@@ -501,17 +496,10 @@ export function useGuangxiScreen() {
     })
   }
 
-  /** 时间光照主题切换（与城市图共用主题定义，GSAP 1.5s 过渡） */
-  function setLightTheme(key, opts) {
-    lightingRig?.applyTheme(key, opts)
-  }
-
   // ---------- 完整销毁：几何/材质/贴图/渲染器/DOM/GSAP，防内存泄漏 ----------
   function dispose(container, labelContainer) {
     cancelAnimationFrame(rafId)
     rafId = 0
-    lightingRig?.dispose()
-    lightingRig = null
     gsap.killTweensOf(camera?.position ?? {})
     gsap.killTweensOf(mapRoot?.scale ?? {})
     controls?.dispose()
@@ -544,5 +532,5 @@ export function useGuangxiScreen() {
     dashLoops.length = 0
   }
 
-  return { init, dispose, setLayerVisible, setColorMode, setLightTheme }
+  return { init, dispose, setLayerVisible, setColorMode }
 }

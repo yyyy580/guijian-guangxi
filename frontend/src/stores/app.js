@@ -5,7 +5,6 @@ import { defineStore, acceptHMRUpdate } from 'pinia'
  * - cities/currentCity：城市清单与当前选中城市（驱动下钻）
  * - attractions：九景详情缓存（id → JSON）
  * - currentAttraction：当前打开的景点卡片
- * - lightingTheme：时间光照主题（morning/noon/dusk/night，仅由用户手动切换，不随系统时间自动变化）
  */
 export const useAppStore = defineStore('app', {
   state: () => ({
@@ -13,7 +12,6 @@ export const useAppStore = defineStore('app', {
     attractions: {},
     currentCity: null,
     currentAttraction: null,
-    lightingTheme: 'noon', // 固定默认正午（与初始灯光基线一致）；仅手动切换
     provinceReady: false, // 省图 3D 场景就绪信号（首屏 loading 撤销依据）
   }),
   getters: {
@@ -42,9 +40,6 @@ export const useAppStore = defineStore('app', {
     },
     closeAttraction() {
       this.currentAttraction = null
-    },
-    setLightingTheme(theme) {
-      this.lightingTheme = theme
     },
     setProvinceReady() {
       this.provinceReady = true

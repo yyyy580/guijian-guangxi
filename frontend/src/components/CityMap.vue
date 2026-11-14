@@ -42,7 +42,6 @@
         <p>{{ city.slogan }}</p>
       </div>
       <div class="hud-right">
-        <TimeLightPicker />
         <p class="hint">拖动旋转 · 点击景点光柱，查看它的故事</p>
       </div>
     </header>
@@ -50,12 +49,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import { useCityMap3d } from '@/composables/useCityMap3d'
 import flags from '@/config/feature.flags'
-import TimeLightPicker from '@/components/TimeLightPicker.vue'
 
 const props = defineProps({
   city: { type: Object, required: true },
@@ -92,17 +90,10 @@ onMounted(async () => {
         }
       },
     })
-    // 初始应用光照主题（固定默认正午，duration=0 立即到位；不随系统时间变化）
-    if (flags.dayNightLighting) api.setLightTheme(store.lightingTheme, { duration: 0 })
   } catch (err) {
     console.error('城市地图加载失败', err)
     ElMessage.error(err?.message || `${props.city.fullName}地图加载失败`)
   }
-})
-
-// 用户手动切换光照主题 → 3D 场景 GSAP 1.5s 平滑过渡
-watch(() => store.lightingTheme, (t) => {
-  if (flags.dayNightLighting) api?.setLightTheme(t)
 })
 
 onBeforeUnmount(() => {
