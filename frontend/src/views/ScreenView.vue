@@ -96,15 +96,15 @@ onMounted(async () => {
   try {
     await init(canvasEl.value, labelEl.value)
     ready = true
-    // 大屏同步光照主题（与城市图共用 store.resolvedTheme）
-    if (flags.dayNightLighting) setLightTheme(store.resolvedTheme, { duration: 0 })
+    // 大屏同步光照主题（与城市图共用 store.lightingTheme，仅手动切换）
+    if (flags.dayNightLighting) setLightTheme(store.lightingTheme, { duration: 0 })
   } catch (err) {
     loadError.value = err?.message || '3D 场景初始化失败'
   }
 })
 
-// 用户切换光照主题 → 大屏场景 GSAP 1.5s 平滑过渡
-watch(() => store.resolvedTheme, (t) => {
+// 用户手动切换光照主题 → 大屏场景 GSAP 1.5s 平滑过渡
+watch(() => store.lightingTheme, (t) => {
   if (ready && flags.dayNightLighting) setLightTheme(t)
 })
 

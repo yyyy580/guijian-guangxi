@@ -1,12 +1,11 @@
 import { defineStore, acceptHMRUpdate } from 'pinia'
-import { themeByHour } from '@/composables/useLighting'
 
 /**
  * 全局应用状态：
  * - cities/currentCity：城市清单与当前选中城市（驱动下钻）
  * - attractions：九景详情缓存（id → JSON）
  * - currentAttraction：当前打开的景点卡片
- * - lightingTheme：时间光照主题（auto=按本地时间，或手动 morning/noon/dusk/night）
+ * - lightingTheme：时间光照主题（morning/noon/dusk/night，仅由用户手动切换，不随系统时间自动变化）
  */
 export const useAppStore = defineStore('app', {
   state: () => ({
@@ -14,17 +13,13 @@ export const useAppStore = defineStore('app', {
     attractions: {},
     currentCity: null,
     currentAttraction: null,
-    lightingTheme: 'auto',
+    lightingTheme: 'noon', // 固定默认正午（与初始灯光基线一致）；仅手动切换
     provinceReady: false, // 省图 3D 场景就绪信号（首屏 loading 撤销依据）
   }),
   getters: {
     cityAttractions(state) {
       if (!state.currentCity) return []
       return state.currentCity.attractions.map((id) => state.attractions[id]).filter(Boolean)
-    },
-    /** 实际生效主题：auto 按本地小时映射，否则用户手选 */
-    resolvedTheme(state) {
-      return state.lightingTheme === 'auto' ? themeByHour() : state.lightingTheme
     },
   },
   actions: {

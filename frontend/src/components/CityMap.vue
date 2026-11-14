@@ -92,16 +92,16 @@ onMounted(async () => {
         }
       },
     })
-    // 初始应用光照主题（auto=按本地时间；初始化 duration=0 立即到位）
-    if (flags.dayNightLighting) api.setLightTheme(store.resolvedTheme, { duration: 0 })
+    // 初始应用光照主题（固定默认正午，duration=0 立即到位；不随系统时间变化）
+    if (flags.dayNightLighting) api.setLightTheme(store.lightingTheme, { duration: 0 })
   } catch (err) {
     console.error('城市地图加载失败', err)
     ElMessage.error(err?.message || `${props.city.fullName}地图加载失败`)
   }
 })
 
-// 用户切换光照主题 → 3D 场景 GSAP 1.5s 平滑过渡
-watch(() => store.resolvedTheme, (t) => {
+// 用户手动切换光照主题 → 3D 场景 GSAP 1.5s 平滑过渡
+watch(() => store.lightingTheme, (t) => {
   if (flags.dayNightLighting) api?.setLightTheme(t)
 })
 

@@ -1,20 +1,19 @@
 <template>
-  <!-- 时间光照主题选择器：auto 按本地时间 + 四主题手动选择（dayNightLighting 开关控制显隐） -->
+  <!-- 时间光照主题选择器：四主题手动切换，不随系统时间自动变化（dayNightLighting 开关控制显隐） -->
   <div v-if="flags.dayNightLighting" class="light-picker" role="radiogroup" aria-label="时间光照主题">
     <button
       v-for="(t, key) in themes"
       :key="key"
       class="lp-btn"
-      :class="{ active: store.resolvedTheme === key }"
-      :title="`${t.label}${store.lightingTheme === key ? '（手动）' : ''}`"
+      :class="{ active: store.lightingTheme === key }"
+      :title="`切换为${t.label}光照`"
       role="radio"
-      :aria-checked="store.resolvedTheme === key"
-      @click="store.setLightingTheme(store.lightingTheme === key ? 'auto' : key)"
+      :aria-checked="store.lightingTheme === key"
+      @click="store.setLightingTheme(key)"
     >
       <span class="lp-icon">{{ t.icon }}</span>
       <span class="lp-label">{{ t.label }}</span>
     </button>
-    <span class="lp-auto" :class="{ on: store.lightingTheme === 'auto' }">跟随时间</span>
   </div>
 </template>
 
@@ -72,15 +71,5 @@ const themes = LIGHT_THEMES
 .lp-label {
   font-size: 11.5px;
   letter-spacing: 1px;
-}
-
-.lp-auto {
-  font-size: 10px;
-  color: rgba(232, 241, 248, 0.35);
-  padding-right: 4px;
-}
-
-.lp-auto.on {
-  color: rgba(125, 211, 252, 0.65);
 }
 </style>

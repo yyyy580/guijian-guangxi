@@ -477,7 +477,7 @@ export function useGuangxiScreen() {
 
     animate(new THREE.Clock(), bloomPass)
 
-    // 时间光照装置：与城市图共用主题（store.resolvedTheme 同步驱动）
+    // 时间光照装置：与城市图共用主题（store.lightingTheme 手动切换同步驱动）
     lightingRig = createLightingRig({ scene, ambient, sun, fill, bloomPass })
     return { setLayerVisible, setColorMode }
   }

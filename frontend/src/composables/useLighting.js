@@ -48,14 +48,6 @@ export const LIGHT_THEMES = {
   },
 }
 
-/** 本地时间 → 默认主题（auto 档）：清晨 5-10 / 正午 10-16 / 黄昏 16-19 / 夜晚 19-5 */
-export function themeByHour(h = new Date().getHours()) {
-  if (h >= 5 && h < 10) return 'morning'
-  if (h >= 10 && h < 16) return 'noon'
-  if (h >= 16 && h < 19) return 'dusk'
-  return 'night'
-}
-
 /** 创建场景光照装置；所有可空部件缺失时跳过对应通道 */
 export function createLightingRig({ scene, ambient, sun, fill, grid = null, bloomPass = null, beamMats = null }) {
   let current = null
