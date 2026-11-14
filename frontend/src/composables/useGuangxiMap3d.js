@@ -25,6 +25,19 @@ import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferG
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
 import { createStatsPanel } from './useStatsPanel'
+import flags from '@/config/feature.flags'
+
+/** 墨青水墨配色（inkTheme=false 时回退原科技蓝；仅颜色常量，不影响几何/性能逻辑） */
+const INK = flags.inkTheme
+const PALETTE = INK
+  ? {
+      bg: '#0b1418', ambient: '#8fa8a0', sun: '#dce6df', fill: '#33504a',
+      gridCenter: '#e8e2d4', gridLine: '#e8e2d4', gridOpacity: 0.12, bloom: 0.26,
+    }
+  : {
+      bg: '#03101e', ambient: '#8ab8d8', sun: '#cfeaff', fill: '#1e6f9f',
+      gridCenter: '#1a5f7a', gridLine: '#0e3d54', gridOpacity: 0.32, bloom: 0.35,
+    }
 
 const GEO_URL = '/geo/450000_full.json'
 const MAP_SIZE = 100      // 地图平面尺寸（世界单位）
@@ -518,7 +531,7 @@ export function useGuangxiMap3d() {
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         uniforms: {
           cBottom: { value: cityColor.clone().multiplyScalar(0.4) },
-          cTop: { value: new THREE.Color('#eaffff') },
+          cTop: { value: new THREE.Color(INK ? '#7ea88f' : '#eaffff') },
         },
         vertexShader: /* glsl */`
           varying float vY;
@@ -744,8 +757,8 @@ export function useGuangxiMap3d() {
     statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
-    scene.background = new THREE.Color('#03101e')
-    scene.fog = new THREE.Fog('#03101e', 150, 340)
+    scene.background = new THREE.Color(PALETTE.bg)
+    scene.fog = new THREE.Fog(PALETTE.bg, 150, 340)
 
     camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 1000)
     camera.position.set(0, 74, 92)
@@ -767,19 +780,19 @@ export function useGuangxiMap3d() {
     controls.maxPolarAngle = 1.35
     controls.target.set(0, 0, 0)
 
-    scene.add(new THREE.AmbientLight('#8ab8d8', 1.15))
-    const sun = new THREE.DirectionalLight('#cfeaff', 1.5)
+    scene.add(new THREE.AmbientLight(PALETTE.ambient, 1.15))
+    const sun = new THREE.DirectionalLight(PALETTE.sun, 1.5)
     sun.position.set(60, 90, 40)
     scene.add(sun)
-    const fill = new THREE.DirectionalLight('#1e6f9f', 0.8)
+    const fill = new THREE.DirectionalLight(PALETTE.fill, 0.8)
     fill.position.set(-70, 40, -50)
     scene.add(fill)
 
-    // 青色透视网格地面：延展入雾（参考图氛围核心）
-    const grid = new THREE.GridHelper(460, 46, new THREE.Color('#1a5f7a'), new THREE.Color('#0e3d54'))
+    // 淡墨透视网格地面：延展入雾（参考图氛围核心）
+    const grid = new THREE.GridHelper(460, 46, new THREE.Color(PALETTE.gridCenter), new THREE.Color(PALETTE.gridLine))
     grid.position.y = -7
     grid.material.transparent = true
-    grid.material.opacity = 0.32
+    grid.material.opacity = PALETTE.gridOpacity
     scene.add(grid)
 
     buildMap(geojson, project, cities)
@@ -792,9 +805,9 @@ export function useGuangxiMap3d() {
 
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    // 辉光两轮收敛（用户反馈强度偏大）：0.55/0.3 → 0.35/0.38，
+    // 辉光两轮收敛（用户反馈强度偏大）：0.55/0.3 → 0.35/0.38 → 墨青化再降至 0.26，
     // 只让光柱顶端/亮弧/描边尖点泛光，地形顶面与侧壁保持哑光质感
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.35, 0.4, 0.38))
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), PALETTE.bloom, 0.4, 0.38))
     composer.addPass(new OutputPass())
 
     bindPicking(renderer.domElement, handlers)

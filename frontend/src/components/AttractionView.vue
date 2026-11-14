@@ -1,5 +1,5 @@
 <template>
-  <div class="attraction-view">
+  <div class="attraction-view" :class="`ink-city-${city.id}`">
     <!-- 全屏背景墙：实拍图铺满整页固定不动，Ken Burns 缓放；无图时 CSS 艺术风景兜底 -->
     <div class="bg-layer" :class="{ immersed: awakened }" :style="{ '--c': cityColor }" aria-hidden="true">
       <img
@@ -43,6 +43,9 @@
 
     <!-- 沉浸模式控制：唤醒后唯一常驻按钮，点击回到静照 -->
     <button v-if="awakened" class="unawaken-btn" @click="toggleAwaken">◻ 回到静照</button>
+
+    <!-- 装饰性竖排短句：按城市由 ink.css 注入，pointer-events 穿透不挡交互 -->
+    <p class="ink-attr-poem ink-title" aria-hidden="true"></p>
 
     <div class="content" :class="{ immersed: awakened }">
       <header class="hero-meta">

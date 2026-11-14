@@ -26,6 +26,7 @@
 
     <header class="stage-hud">
       <h1 class="stage-title">桂见<span class="accent">广西</span></h1>
+      <p class="ink-home-sub ink-title" aria-hidden="true">一纸水墨，半卷广西</p>
       <p class="stage-sub">拖动旋转 · 滚轮缩放 · 点击城市任意区域或光柱进入</p>
     </header>
 

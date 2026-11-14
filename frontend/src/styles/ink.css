@@ -860,3 +860,75 @@ a:hover {
   -webkit-mask-size: 320% 320%;
   mask-size: 320% 320%;
 }
+
+/* ---------- 6.7 文旅落款与首页副标题（纯装饰，不遮挡交互） ---------- */
+#app .ink-city-poem,
+#app .ink-attr-poem,
+#app .ink-home-sub {
+  display: block;
+}
+
+#app .ink-home-sub {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: 0.3em;
+  color: var(--ink-text-2);
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+#app .ink-city-poem,
+#app .ink-attr-poem {
+  position: absolute;
+  writing-mode: vertical-rl;
+  font-family: var(--ink-font-title);
+  color: var(--ink-text);
+  opacity: 0.3;
+  pointer-events: none;
+  user-select: none;
+  z-index: 5;
+}
+
+#app .city-map .ink-city-poem {
+  top: 50%;
+  right: 34px;
+  transform: translateY(-50%);
+  font-size: 18px;
+  letter-spacing: 0.3em;
+}
+
+#app .attraction-view .ink-attr-poem {
+  top: 16vh;
+  right: 3.2vw;
+  font-size: 16px;
+  letter-spacing: 0.28em;
+}
+
+/* 城市对应落款：地图与景点卡片共用同一套文案 */
+#app .city-map.ink-city-guilin .ink-city-poem::after,
+#app .attraction-view.ink-city-guilin .ink-attr-poem::after {
+  content: '江作青罗带，山如碧玉篸';
+}
+
+#app .city-map.ink-city-nanning .ink-city-poem::after,
+#app .attraction-view.ink-city-nanning .ink-attr-poem::after {
+  content: '绿城半入云，邕水绕青山';
+}
+
+#app .city-map.ink-city-baise .ink-city-poem::after,
+#app .attraction-view.ink-city-baise .ink-attr-poem::after {
+  content: '千峰赤壁立，一水绕边城';
+}
+
+#app .city-map.ink-city-beihai .ink-city-poem::after,
+#app .attraction-view.ink-city-beihai .ink-attr-poem::after {
+  content: '潮平两岸阔，银滩接天光';
+}
+
+/* 窄屏隐藏景点页落款，避免贴到卡片 */
+@media (max-width: 1100px) {
+  #app .attraction-view .ink-attr-poem {
+    display: none;
+  }
+}

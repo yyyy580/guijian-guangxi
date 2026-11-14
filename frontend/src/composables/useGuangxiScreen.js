@@ -19,6 +19,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
+import flags from '@/config/feature.flags'
+
+/** 墨青水墨配色（inkTheme=false 时回退原科技蓝；仅颜色常量，不影响几何/性能逻辑） */
+const INK = flags.inkTheme
+const PALETTE = INK
+  ? { bg: '#0b1418', ambient: '#8fa8a0', sun: '#dce6df', fill: '#33504a', bloom: 0.36, beamBottom: '#7ea88f', beamTop: '#7ea88f' }
+  : { bg: '#030b1a', ambient: '#8ab8d8', sun: '#cfeaff', fill: '#1e6f9f', bloom: 0.55, beamBottom: '#0a5f8a', beamTop: '#8ffaff' }
 
 /** 14 市常住人口（2020 七普，万人）——光柱高度与标签数字的数据源 */
 export const CITY_POPULATION = {
@@ -255,8 +262,8 @@ export function useGuangxiScreen() {
       const mat = reg(new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         uniforms: {
-          cBottom: { value: new THREE.Color('#0a5f8a') },
-          cTop: { value: new THREE.Color('#8ffaff') },
+          cBottom: { value: new THREE.Color(PALETTE.beamBottom).multiplyScalar(INK ? 0.42 : 1) },
+          cTop: { value: new THREE.Color(PALETTE.beamTop) },
         },
         vertexShader: /* glsl */`
           varying float vY;
@@ -399,10 +406,10 @@ export function useGuangxiScreen() {
     const w = container.clientWidth
     const h = container.clientHeight
 
-    // 场景与深空蓝背景
+    // 场景与墨青背景
     scene = new THREE.Scene()
-    scene.background = new THREE.Color('#030b1a')
-    scene.fog = new THREE.Fog('#030b1a', 160, 340)
+    scene.background = new THREE.Color(PALETTE.bg)
+    scene.fog = new THREE.Fog(PALETTE.bg, 160, 340)
 
     camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 1000)
     camera.position.set(0, 78, 96)
@@ -426,13 +433,13 @@ export function useGuangxiScreen() {
     controls.maxPolarAngle = 1.35 // 不允许翻到地图底下
     controls.target.set(0, 0, 0)
 
-    // 灯光：环境光打底 + 平行光塑形（青色调补光增强科技感）
-    const ambient = new THREE.AmbientLight('#8ab8d8', 1.1)
+    // 灯光：环境光打底 + 平行光塑形（青灰色调补光，贴合水墨氛围）
+    const ambient = new THREE.AmbientLight(PALETTE.ambient, 1.1)
     scene.add(ambient)
-    const sun = new THREE.DirectionalLight('#cfeaff', 1.6)
+    const sun = new THREE.DirectionalLight(PALETTE.sun, 1.6)
     sun.position.set(60, 90, 40)
     scene.add(sun)
-    const fill = new THREE.DirectionalLight('#1e6f9f', 0.8)
+    const fill = new THREE.DirectionalLight(PALETTE.fill, 0.8)
     fill.position.set(-70, 40, -50)
     scene.add(fill)
 
@@ -451,7 +458,7 @@ export function useGuangxiScreen() {
     // 收敛为 0.55/0.4/0.3：光柱与描边保留赛博辉光，地形与标签不再被洗白
     composer = new EffectComposer(renderer)
     composer.addPass(new RenderPass(scene, camera))
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.4, 0.3)
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), PALETTE.bloom, 0.4, 0.3)
     composer.addPass(bloomPass)
     composer.addPass(new OutputPass())
 

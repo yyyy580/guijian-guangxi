@@ -1,5 +1,5 @@
 <template>
-  <div class="city-map">
+  <div class="city-map" :class="`ink-city-${city.id}`">
     <!-- Three.js 画布容器：区县挤出浮雕 + 景点光柱 + 氛围件（视觉与首页省图一致） -->
     <div ref="stageRef" class="map-canvas" :aria-label="`${city.name}3D地图`"></div>
 
@@ -45,6 +45,9 @@
         <p class="hint ink-panel">拖动旋转 · 点击景点光柱，查看它的故事</p>
       </div>
     </header>
+
+    <!-- 装饰性竖排短句：按城市由 ink.css 注入，pointer-events 穿透不挡交互 -->
+    <p class="ink-city-poem ink-title" aria-hidden="true"></p>
   </div>
 </template>
 

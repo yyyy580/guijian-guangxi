@@ -73,7 +73,10 @@ body {
 .ink-tool-dots,
 .ink-boot-dot,
 .ink-screen-side,
-.ink-narrator-progress {
+.ink-narrator-progress,
+.ink-city-poem,
+.ink-attr-poem,
+.ink-home-sub {
   display: none;
 }
 
