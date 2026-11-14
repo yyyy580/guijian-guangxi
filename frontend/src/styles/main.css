@@ -6,19 +6,19 @@
   transform: translateX(-50%);
   z-index: 3000;
   padding: 3px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(125, 211, 252, 0.3);
-  background: rgba(3, 16, 30, 0.8);
-  color: #9fe8ff;
-  font: 11px/1.6 'Consolas', monospace;
+  border-radius: 4px;
+  border: 1px solid var(--ink-line);
+  background: var(--ink-panel);
+  color: var(--ink-text);
+  font: 11px/1.6 var(--ink-font-title);
   pointer-events: none;
 }
 
 :root {
-  /* ---------- 暗墨留白 · 水墨设计令牌（inkTheme 开启时由 ink.css 引用） ---------- */
-  --ink-bg:#0b1418; --ink-bg-2:#0e1a1e; --ink-panel:#132226;
-  --ink-paper:rgba(238,232,218,.06); --ink-text:#e8e2d4; --ink-text-2:#9aa8a6;
-  --ink-line:rgba(232,226,212,.18); --ink-bamboo:#7ea88f; --ink-seal:#b4472f; --ink-ochre:#b98a5a;
+  /* ---------- 暗宣纸水墨设计令牌（inkTheme 开启时由 ink.css 引用） ---------- */
+  --ink-bg:#161614; --ink-bg-2:#1a1a17; --ink-panel:#22221f;
+  --ink-paper:#1b1b18; --ink-text:#d6d1c4; --ink-text-2:#8f8b80;
+  --ink-line:#3a3a34; --ink-bamboo:#7ea88f; --ink-seal:#b4472f; --ink-accent:#b4472f; --ink-ochre:#b98a5a;
   --ink-font-title:"STKaiti","KaiTi","Kaiti SC","楷体",serif;
   --ink-ease:cubic-bezier(.22,.61,.36,1);
 
@@ -76,7 +76,8 @@ body {
 .ink-narrator-progress,
 .ink-city-poem,
 .ink-attr-poem,
-.ink-home-sub {
+.ink-home-sub,
+.ink-chat-side {
   display: none;
 }
 

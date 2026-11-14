@@ -7,6 +7,8 @@
     <transition name="pop">
       <!-- 注意：transition 包裹层会隔断 v-if/v-else 链，这里必须独立 v-if -->
       <section v-if="open" class="panel ink-panel">
+        <!-- 竖排辅助装饰：暗宣纸水墨风，不参与交互 -->
+        <span class="ink-chat-side" aria-hidden="true">桂见问答</span>
         <header class="p-head">
           <span class="p-avatar">桂桂</span>
           <div class="p-title">
