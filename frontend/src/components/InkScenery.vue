@@ -21,20 +21,45 @@
       <span class="mist mist-right"></span>
       <span class="mist mist-bottom"></span>
 
-      <svg class="birds" viewBox="0 0 260 60">
-        <g class="bird b1"><path class="wing" d="M10 30 Q20 18 30 30 Q40 18 50 30" /></g>
-        <g class="bird b2"><path class="wing" d="M80 20 Q88 10 96 20 Q104 10 112 20" /></g>
-        <g class="bird b3"><path class="wing" d="M150 36 Q160 26 170 36 Q180 26 190 36" /></g>
+      <svg class="birds" viewBox="0 0 200 60">
+        <defs>
+          <!-- 飞白：湍流位移把笔锋边缘磨出干笔颗粒，避免线条像印刷图标 -->
+          <filter id="gx-bird-rough" x="-45%" y="-45%" width="190%" height="190%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" result="grain" />
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.25" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+        <g class="bird b1" filter="url(#gx-bird-rough)">
+          <g class="wing">
+            <path d="M18 16.6 C12 13 6.5 10.6 1 9.4 L0 9.2 C6 10.8 12 13.6 18 17.6 Z" />
+            <path d="M20 16.6 C26 13 31.5 10.6 37 9.4 L38 9.2 C32 10.8 26 13.6 20 17.6 Z" />
+            <ellipse cx="19" cy="17.1" rx="1.8" ry="1" />
+          </g>
+        </g>
+        <g class="bird b2" transform="translate(70 28) scale(.62) rotate(-5)" filter="url(#gx-bird-rough)">
+          <g class="wing">
+            <path d="M18 16.6 C12 13 6.5 10.6 1 9.4 L0 9.2 C6 10.8 12 13.6 18 17.6 Z" />
+            <path d="M20 16.6 C26 13 31.5 10.6 37 9.4 L38 9.2 C32 10.8 26 13.6 20 17.6 Z" />
+            <ellipse cx="19" cy="17.1" rx="1.8" ry="1" />
+          </g>
+        </g>
+        <g class="bird b3" transform="translate(126 8) scale(.78) rotate(4)" filter="url(#gx-bird-rough)">
+          <g class="wing">
+            <path d="M18 16.6 C12 13 6.5 10.6 1 9.4 L0 9.2 C6 10.8 12 13.6 18 17.6 Z" />
+            <path d="M20 16.6 C26 13 31.5 10.6 37 9.4 L38 9.2 C32 10.8 26 13.6 20 17.6 Z" />
+            <ellipse cx="19" cy="17.1" rx="1.8" ry="1" />
+          </g>
+        </g>
       </svg>
 
       <div class="water-wash"></div>
 
-      <svg class="boat" viewBox="0 0 140 60">
+      <!-- 孤舟：纯色填充剪影（船身两头翘起 + 戴斗笠的渔翁），无线条无箭头 -->
+      <svg class="boat" viewBox="0 0 120 64">
         <g class="boat-ink">
-          <path d="M12 38 Q70 52 128 38 L118 46 Q70 56 22 46 Z" />
-          <path d="M66 38 Q66 27 69 21 L74 21 Q77 27 77 38 Z" />
-          <circle cx="71.5" cy="17" r="3.4" />
-          <path d="M59 18 L84 18 L71.5 7 Z" />
+          <path d="M6 27 C26 36 42 39 60 39 C78 39 94 36 114 26 C112 46 90 58 60 58 C30 58 8 46 6 27 Z" />
+          <path d="M47 39 C47 33 50 29 54 29 C58 29 61 33 61 39 Z" />
+          <path d="M54 18 C48 20 43 24 38 28 C46 31 62 31 70 28 C65 24 60 20 54 18 Z" />
         </g>
       </svg>
 
@@ -114,8 +139,8 @@
 .mist {
   position: absolute;
   display: block;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0) 70%);
-  opacity: 0.38;
+  background: radial-gradient(ellipse at center, rgba(250, 247, 238, 0.55), rgba(250, 247, 238, 0) 70%);
+  opacity: 0.3;
   animation: ink-mist 12s ease-in-out infinite alternate;
 }
 
@@ -139,7 +164,7 @@
   bottom: 2%;
   width: 60%;
   height: 16%;
-  opacity: 0.28;
+  opacity: 0.16;
   animation-delay: -3s;
 }
 
@@ -151,31 +176,32 @@
 /* ---------- 飞鸟 ---------- */
 .birds {
   position: absolute;
-  top: 13%;
-  left: 8%;
-  width: 220px;
-  height: 60px;
+  top: 8%;
+  left: 24%;
+  width: 190px;
+  height: 57px;
   opacity: 0;
-  animation: ink-birds 46s ease-in-out infinite;
+  animation: ink-birds 52s ease-in-out infinite;
+}
+
+/* 淡墨灰填充 + 飞白滤波：远看是几笔"人"字，不是倒写的 m */
+.bird {
+  fill: #55544d;
+  opacity: 0.55;
 }
 
 .bird .wing {
-  fill: none;
-  stroke: #2b2b2b;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  opacity: 0.55;
   transform-box: fill-box;
   transform-origin: center;
-  animation: ink-wing 1.6s ease-in-out infinite alternate;
+  animation: ink-wing 2.2s ease-in-out infinite alternate;
 }
 
-.b2 .wing { animation-delay: 0.2s; }
-.b3 .wing { animation-delay: 0.4s; }
+.b2 .wing { animation-delay: 0.3s; }
+.b3 .wing { animation-delay: 0.6s; }
 
 @keyframes ink-wing {
-  from { transform: scaleY(0.75); }
-  to { transform: scaleY(1.1); }
+  from { transform: scaleY(0.86); }
+  to { transform: scaleY(1.06); }
 }
 
 @keyframes ink-birds {
@@ -197,16 +223,16 @@
 
 .boat {
   position: absolute;
-  left: 30%;
-  bottom: 4.5%;
-  width: 110px;
-  height: 48px;
+  left: 4.5%;
+  bottom: 13%;
+  width: 104px;
+  height: 56px;
   animation: ink-boat 6s ease-in-out infinite alternate;
 }
 
 .boat-ink {
   fill: #2b2b2b;
-  opacity: 0.2;
+  opacity: 0.4;
 }
 
 @keyframes ink-boat {

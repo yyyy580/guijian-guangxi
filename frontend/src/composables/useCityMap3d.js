@@ -1,4 +1,4 @@
-﻿/**
+﻿﻿/**
  * 城市三维地图 —— Three.js 版（视觉语言与首页省图完全一致）
  *
  * 结构：本 composable 负责全部 Three.js 生命周期，CityMap.vue 只管 HUD/景点清单 UI。
@@ -20,7 +20,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator } from 'd3-geo'
 import gsap from 'gsap'
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, makeWaterTexture, makeWaterAlphaTexture, normalizeRingWinding } from './useGuangxiMap3d'
+import { makeTerrainTexture, makeGlowTexture, makeSideMaterial, normalizeRingWinding } from './useGuangxiMap3d'
 import { createStatsPanel } from './useStatsPanel'
 
 const MAP_SIZE = 100 // 城市边界 fitSize 后的平面尺寸（各市归一化，密度一致）
@@ -332,16 +332,7 @@ export function useCityMap3d() {
     layers.ripple = rippleGroup
     mapRoot.add(rippleGroup)
 
-    // 水墨云雾底座：极淡灰绿径向渐隐
-    const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(150, 150)),
-      reg(new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#e8eeea'), alphaMap: reg(makeWaterAlphaTexture()),
-        transparent: true, opacity: 0.07, depthWrite: false,
-      })),
-    )
-    water.position.z = -4.2
-    mapRoot.add(water)
+    // 城市页改用实景山水背景图，不再叠加 3D 水波光圈（否则会像雷达环扫过天空）
   }
 
   // ---------- 漂浮粒子（白色光点） ----------
@@ -431,13 +422,15 @@ export function useCityMap3d() {
     statsPanel = createStatsPanel()
 
     scene = new THREE.Scene()
-    scene.background = new THREE.Color('#f4f0e6')
+    // 透明画布：城市背景图由 CityMap 的 CSS 层提供，3D 地图直接叠在图上
+    scene.background = null
     scene.fog = new THREE.Fog('#dfe8e3', 120, 300)
 
     camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 1000)
     camera.position.set(0, 72, 92)
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    renderer.setClearColor(0x000000, 0)
     // DPR 自适应（低端机流畅）：核数 ≤4 视为低端设备，压到 1.25；其余上限 1.75（原 2）
     const dprCap = (navigator.hardwareConcurrency || 8) <= 4 ? 1.25 : 1.75
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap))

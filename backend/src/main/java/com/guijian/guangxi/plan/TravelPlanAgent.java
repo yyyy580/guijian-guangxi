@@ -84,6 +84,7 @@ public class TravelPlanAgent {
      * {days, budget, tags, itinerary:[{day,city,attractions:[{id,name}],food,reason}]}
      */
     public Map<String, Object> buildPlan(PlanReq req) {
+        int days = Math.max(1, Math.min(7, req.days()));
         List<RagService.AttractionBrief> catalog = rag.catalog();
         Map<String, RagService.AttractionBrief> byId = new LinkedHashMap<>();
         catalog.forEach(b -> byId.put(b.id(), b));
@@ -102,14 +103,118 @@ public class TravelPlanAgent {
         if (itinerary.isEmpty()) {
             itinerary = stubPlan(req, byId); // LLM 输出景点全被白名单剔除时的最终兜底
         }
+        // 结果侧硬校验：标题天数与 Day 区块数量必须一致，避免 LLM 少给/多给天数
+        itinerary = normalizeItinerary(req, itinerary, byId, days);
 
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("days", req.days());
+        out.put("days", days);
         out.put("city", req.city() == null ? "" : req.city());
         out.put("budget", req.budget() == null ? "" : req.budget());
         out.put("tags", req.tags() == null ? List.of() : req.tags());
         out.put("itinerary", itinerary);
         return out;
+    }
+
+    /**
+     * 行程结果归一化：
+     * 1) LLM/stub 输出天数与请求不一致时，回退到内容模板 stub，避免把不完整结构透传给前端；
+     * 2) 逐日去重景点、重排 day 1..N；
+     * 3) 候选景点不足时补“自由活动”日，保证 itinerary.size() 恒等于 days。
+     */
+    private List<PlanDay> normalizeItinerary(PlanReq req, List<PlanDay> plan,
+                                             Map<String, RagService.AttractionBrief> byId, int days) {
+        List<PlanDay> source = plan;
+        if (source == null || source.size() != days || !cityPlanValid(source, req.city(), byId)) {
+            source = stubPlan(req, byId);
+        }
+        List<PlanDay> out = new ArrayList<>(days);
+        Set<String> used = new HashSet<>();
+        String lastCity = req.city() == null || req.city().isBlank() ? "" : req.city();
+        String lastFood = "当地特色美食";
+        for (int i = 0; i < days; i++) {
+            PlanDay day = i < source.size() ? source.get(i) : null;
+            List<Map<String, String>> spots = new ArrayList<>();
+            String city = lastCity;
+            String food = lastFood;
+            String reason = "建议自由活动，周边觅食与休整";
+            if (day != null) {
+                if (day.city() != null && !day.city().isBlank()) {
+                    city = day.city();
+                }
+                if (day.food() != null && !day.food().isBlank()) {
+                    food = day.food();
+                }
+                if (day.reason() != null && !day.reason().isBlank()) {
+                    reason = day.reason();
+                }
+                for (Map<String, String> spot : day.attractions()) {
+                    String id = spot.get("id");
+                    if (id != null && used.add(id)) {
+                        RagService.AttractionBrief b = byId.get(id);
+                        if (b == null) {
+                            continue;
+                        }
+                        // 限定城市时，跨城景点直接丢弃（LLM 偶尔会把邻近城市排进来）
+                        if (req.city() != null && !req.city().isBlank() && !cityMatches(b, req.city())) {
+                            continue;
+                        }
+                        spots.add(spot);
+                        if (b.cityName() != null && !b.cityName().isBlank()) {
+                            city = b.cityName();
+                        }
+                    }
+                }
+            }
+            if (spots.isEmpty()) {
+                reason = "建议自由活动，周边觅食与休整";
+            }
+            // 限定城市时，空白日/自由活动日也统一标注请求城市
+            if (req.city() != null && !req.city().isBlank()) {
+                city = req.city();
+            }
+            if (city == null || city.isBlank()) {
+                city = "广西";
+            }
+            out.add(new PlanDay(i + 1, city, spots, food, reason));
+            lastCity = city;
+            lastFood = food;
+        }
+        return out;
+    }
+
+    /** 限定城市时校验 LLM 行程：任何跨城景点/跨城城市名都视为不合规，回退内容模板 */
+    private boolean cityPlanValid(List<PlanDay> plan, String city,
+                                  Map<String, RagService.AttractionBrief> byId) {
+        if (city == null || city.isBlank()) {
+            return true;
+        }
+        for (PlanDay day : plan) {
+            if (day.city() != null && !day.city().isBlank() && !cityTextMatches(day.city(), city)) {
+                return false;
+            }
+            for (Map<String, String> spot : day.attractions()) {
+                RagService.AttractionBrief b = byId.get(spot.get("id"));
+                if (b == null || !cityMatches(b, city)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean cityMatches(RagService.AttractionBrief b, String city) {
+        if (b == null || city == null) {
+            return false;
+        }
+        String name = b.cityName();
+        if (name != null && (name.contains(city) || city.contains(name))) {
+            return true;
+        }
+        return b.cityId() != null && b.cityId().equalsIgnoreCase(city);
+    }
+
+    private boolean cityTextMatches(String a, String b) {
+        return a != null && b != null && (a.contains(b) || b.contains(a));
     }
 
     /** 依据结构化行程生成口语化推荐语的 messages（流式输出用） */

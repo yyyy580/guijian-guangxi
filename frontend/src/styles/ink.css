@@ -562,11 +562,28 @@ a:hover {
   text-shadow: 0 2px 16px rgba(244, 240, 230, 0.9);
 }
 
-/* 城市徽记：朱砂方印式标签 */
+/* 城市徽记：透明化处理——去实色底，仅留细墨线 + 纸白光晕，背景墙透出；
+   四城统一结构，仅用城市色圆点做识别 */
 #app .attraction-view .city-badge {
-  background: var(--ink-accent) !important;
-  color: #fffaf0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(43, 43, 43, 0.38);
   border-radius: 2px 6px 3px 5px;
+  color: var(--ink-text);
+  text-shadow:
+    0 1px 8px rgba(244, 240, 230, 0.95),
+    0 0 14px rgba(244, 240, 230, 0.7);
+}
+
+#app .attraction-view .city-badge::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--city-color, var(--ink-seal));
 }
 
 #app .attraction-view .tag {
@@ -928,6 +945,17 @@ a:hover {
 /* ---------- 8.7 省图首页装饰层 ---------- */
 #app .map-stage {
   background: var(--ink-bg);
+}
+
+/* 山水画背景上的 UI 可读性：左上标题/提示、右上入口整体加宣纸雾面框 */
+#app .map-stage .stage-hud,
+#app .map-stage .top-right {
+  padding: 10px;
+  border: 1px solid rgba(43, 43, 43, 0.12);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 #app .map-stage .nebula,

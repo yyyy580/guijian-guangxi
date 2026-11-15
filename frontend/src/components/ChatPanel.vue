@@ -206,7 +206,15 @@ function parsePlanReq(text) {
   if (/山水|漓江|喀斯特/.test(text)) tags.push('山水')
   if (/海滨|海边|沙滩|海岛/.test(text)) tags.push('海滨')
   if (/美食|小吃|吃/.test(text)) tags.push('美食')
-  return { days, tags }
+  // 显式城市优先；未写城市时按主题推断主城，交给后端城市白名单锁定
+  const explicit = text.match(/(百色|南宁|桂林|北海)(?:市)?/)
+  let city = explicit ? explicit[1] : ''
+  if (!city) {
+    if (tags.includes('红色')) city = '百色'
+    else if (tags.includes('海滨')) city = '北海'
+    else if (tags.includes('山水')) city = '桂林'
+  }
+  return { city, days, tags }
 }
 
 /** 路线规划：plan 事件渲染行程卡片，推荐语继续流式追加 */
@@ -216,9 +224,9 @@ function plan(text) {
   streaming.value = true
   thinking.value = true
   controller = new AbortController()
-  const { days, tags } = parsePlanReq(text)
+  const { city, days, tags } = parsePlanReq(text)
   planStream(
-    { days, tags, sessionId },
+    { city, days, tags, sessionId },
     (msg) => {
       if (msg.type === 'plan') {
         thinking.value = false

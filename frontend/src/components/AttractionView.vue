@@ -49,7 +49,7 @@
 
     <div class="content" :class="{ immersed: awakened }">
       <header class="hero-meta">
-        <span class="city-badge" :style="{ background: cityColor }">{{ city.name }} · {{ city.colorName }}</span>
+        <span class="city-badge" :style="{ '--city-color': cityColor }">{{ city.name }} · {{ city.colorName }}</span>
         <h1 class="ink-title">{{ attraction.name }}</h1>
         <p class="tags">
           <span v-for="t in attraction.tags" :key="t" class="tag">{{ t }}</span>

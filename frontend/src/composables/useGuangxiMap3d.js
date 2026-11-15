@@ -1,4 +1,4 @@
-﻿/**
+﻿﻿/**
  * 首页省图 Three.js 渲染编排 —— 《桂见广西》广西浮雕地图（深蓝科技风·参考版）
  *
  * 对外交互契约（与旧 ECharts 版一致）：
@@ -141,46 +141,53 @@ function makeFlowTexture() {
   return tex
 }
 
-/** 水面贴图：浅青绿底 + 稀疏水波纹（export：城市图复用） */
-export function makeWaterTexture() {
-  const S = 512
-  const c = document.createElement('canvas')
-  c.width = c.height = S
-  const g = c.getContext('2d')
-  g.fillStyle = '#dfeeea'
-  g.fillRect(0, 0, S, S)
-  g.strokeStyle = 'rgba(74,124,142,0.12)'
-  g.lineWidth = 1.4
-  for (let i = 0; i < 34; i++) {
-    const y = (i / 34) * S + Math.random() * 6
-    g.beginPath()
-    for (let x = 0; x <= S; x += 16) {
-      const yy = y + Math.sin((x / S) * Math.PI * 4 + i) * 2.4
-      x === 0 ? g.moveTo(x, yy) : g.lineTo(x, yy)
+/** 水墨涟漪：地图底缘 3 圈极淡石青水波（1px 细线、透明度 ≤10%，非发光非雷达）
+ *  双频正弦让圆环轻微起伏，模仿手绘水纹而非机械刻度。
+ *  export：城市地图 / 数据大屏复用同一视觉语言 */
+export function makeInkRippleGroup({ radii = [46, 55, 64], color = '#4a7c8e', z = -3.8 } = {}) {
+  const group = new THREE.Group()
+  group.position.set(0, -3, z)
+  radii.forEach((base, i) => {
+    const pts = []
+    const seg = 200
+    for (let j = 0; j < seg; j++) {
+      const a = (j / seg) * Math.PI * 2
+      const wobble = Math.sin(a * 3 + i * 1.9) * (1.2 + i * 0.5) + Math.sin(a * 5 - i * 0.7) * 0.6
+      const r = base + wobble
+      pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * 0.92, 0))
     }
-    g.stroke()
-  }
-  const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(3, 3)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
+    const line = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({
+        color: new THREE.Color(color),
+        transparent: true,
+        opacity: 0.1 - i * 0.025,
+        depthWrite: false,
+        fog: false,
+      }),
+    )
+    line.position.z = -i * 0.3
+    group.add(line)
+  })
+  return group
 }
 
-/** 水面透明度贴图：中心实、四周渐隐，让水面融入宣纸与远山 */
-export function makeWaterAlphaTexture() {
+/** 墨色接触阴影贴图：中心深、边缘渐隐，叠在地图底部模拟水面倒影/接触感
+ *  （非发光、非白盘，配合青绿山水画背景使用） */
+function makeInkShadowTexture() {
   const S = 256
   const c = document.createElement('canvas')
   c.width = c.height = S
   const g = c.getContext('2d')
-  const grad = g.createRadialGradient(S / 2, S / 2, S * 0.12, S / 2, S / 2, S * 0.5)
-  grad.addColorStop(0, '#ffffff')
-  grad.addColorStop(0.55, '#ffffff')
-  grad.addColorStop(1, '#000000')
+  const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+  grad.addColorStop(0, 'rgba(30, 32, 28, 0.5)')
+  grad.addColorStop(0.55, 'rgba(30, 32, 28, 0.5)')
+  grad.addColorStop(0.78, 'rgba(30, 32, 28, 0.4)')
+  grad.addColorStop(0.92, 'rgba(30, 32, 28, 0.2)')
+  grad.addColorStop(1, 'rgba(30, 32, 28, 0)')
   g.fillStyle = grad
   g.fillRect(0, 0, S, S)
-  const tex = new THREE.CanvasTexture(c)
-  return tex
+  return new THREE.CanvasTexture(c)
 }
 
 /** 侧壁材质：青绿山水侧壁（底略深、顶浅），顶棱压一道深墨线。
@@ -306,15 +313,17 @@ export function useGuangxiMap3d() {
     scene.add(mapRoot)
 
     const terrain = reg(makeTerrainTexture())
-    // 顶面：宣纸青绿晕染，哑光无高光
+    // 顶面：宣纸青绿晕染，哑光无高光。
+    // 背景换成青绿山水画后整体压深一档（#ffffff→#dce9e0），避免浅色顶面融进画中亮水面
     const plainTop = reg(new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#ffffff'),
+      color: new THREE.Color('#dce9e0'),
       map: terrain, shininess: 0, specular: new THREE.Color('#000000'),
     }))
     const sidePlain = reg(makeSideMaterial(DEPTH_PLAIN))
     const sideCity = reg(makeSideMaterial(DEPTH_CITY))
 
     const edgeGeos = []     // 全省描边合并（1 个 LineSegments）
+    const topEdgePts = []   // 顶面轮廓线段（贴顶面 +0.012，勾出城市边界，避免没入背景画）
     const plainTopParts = []    // 其余 10 市顶面合并（同材质 plainTop → 1 draw call）
     const plainSideParts = []   // 其余 10 市侧壁合并（共享 sidePlain）
     const plainRanges = []      // 合并后市名拾取映射：{ start, end, name }（hit.faceIndex 落段查表，单位=三角形序号）
@@ -421,6 +430,18 @@ export function useGuangxiMap3d() {
         edgeGeos.push(eg)
       })
 
+      // 顶面轮廓：沿各市边界在顶面高度勾一圈细墨线（浅色顶面在画中水面上的可读性保障）
+      polys.forEach((poly) => {
+        poly.forEach((ring) => {
+          for (let i = 0; i < ring.length; i++) {
+            const [x1, y1] = project(ring[i])
+            const [x2, y2] = project(ring[(i + 1) % ring.length])
+            if (x1 === x2 && y1 === y2) continue
+            topEdgePts.push(x1, y1, depth + 0.012, x2, y2, depth + 0.012)
+          }
+        })
+      })
+
       if (isFour) cityGroups[name] = group // 开卷动画按城市名索引凸台组
       mapRoot.add(group)
     })
@@ -450,6 +471,17 @@ export function useGuangxiMap3d() {
       // 水墨版隐藏逐面结构线：密集竖边会在侧壁形成"剖面图"白条纹
       edgeLine.visible = false
       mapRoot.add(edgeLine)
+    }
+    // 顶面细墨轮廓：只勾顶缘，不画竖边，既有边界感又不产生侧壁条纹
+    if (topEdgePts.length) {
+      const g = reg(new THREE.BufferGeometry())
+      g.setAttribute('position', new THREE.Float32BufferAttribute(topEdgePts, 3))
+      mapRoot.add(new THREE.LineSegments(
+        g,
+        reg(new THREE.LineBasicMaterial({
+          color: new THREE.Color('#2f4438'), transparent: true, opacity: 0.22, fog: false,
+        })),
+      ))
     }
     if (import.meta.env.DEV) {
       console.info(`[GX 性能] 省图挤出几何顶点 mergeVertices：${vertStats.before} → ${vertStats.after}（省 ${Math.max(0, Math.round((1 - vertStats.after / Math.max(1, vertStats.before)) * 100))}%）；描边合并为 1 条 LineSegments；LOD 两档（>130 切抽稀几何）`)
@@ -542,16 +574,28 @@ export function useGuangxiMap3d() {
     layers.ripple = rippleGroup
     mapRoot.add(rippleGroup)
 
-    // 水墨云雾底座：极淡灰绿径向渐隐，像地图周围缭绕的白雾，而非发光平台
-    const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(150, 150)),
+    // 水墨涟漪：山体落水，底缘只留 3 圈极淡石青水波。
+    // 原白色雾状底板（150×150、7%）会形成巨大发光椭圆盘，已彻底删除。
+    const ripples = makeInkRippleGroup()
+    ripples.traverse((o) => {
+      if (o.geometry) reg(o.geometry)
+      if (o.material) reg(o.material)
+    })
+    mapRoot.add(ripples)
+
+    // 水面接触阴影：底部一团极淡墨色，模拟地图落在画中水面上的倒影与接触感
+    const shadow = new THREE.Mesh(
+      reg(new THREE.PlaneGeometry(116, 56)),
       reg(new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#e8eeea'), alphaMap: reg(makeWaterAlphaTexture()),
-        transparent: true, opacity: 0.07, depthWrite: false,
+        map: reg(makeInkShadowTexture()),
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+        fog: false,
       })),
     )
-    water.position.z = -4.2
-    mapRoot.add(water)
+    shadow.position.set(0, -26, -4.05)
+    mapRoot.add(shadow)
   }
 
   // ---------- 四城光柱：朱砂淡墨残影（低透明、无发光、非加色混合） ----------

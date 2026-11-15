@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-11-15T10:09:12.391Z",
+  "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "home": {
+    "fps": 159.3,
+    "stat": "FPS 156 · Calls 23 · Tris 31.8k"
+  },
+  "city": {
+    "fps": 165.3,
+    "stat": "FPS 165 · Calls 5 · Tris 14.7k"
+  },
+  "screen": {
+    "fps": 164.1,
+    "stat": ""
+  },
+  "errors": []
+}

@@ -1,0 +1,338 @@
+{
+  "round": 3,
+  "cityId": "beihai",
+  "chatMode": "tool",
+  "timestamp": "2026-11-15T10:03:00.676Z",
+  "pass": 37,
+  "fail": 0,
+  "warn": 1,
+  "checks": [
+    {
+      "name": "首屏 3D 省图就绪",
+      "status": "pass",
+      "detail": "4026ms"
+    },
+    {
+      "name": "首页四城入口",
+      "status": "pass",
+      "detail": "4 个"
+    },
+    {
+      "name": "省图城市标注",
+      "status": "pass",
+      "detail": "14 个"
+    },
+    {
+      "name": "山水画底层背景",
+      "status": "pass",
+      "detail": "已加载"
+    },
+    {
+      "name": "背景宣纸雾化遮罩",
+      "status": "pass",
+      "detail": "rgba(245, 240, 230, 0.4)"
+    },
+    {
+      "name": "河流流光层",
+      "status": "pass",
+      "detail": "2 条无缝轨道"
+    },
+    {
+      "name": "慢雾云层",
+      "status": "pass",
+      "detail": "3 团"
+    },
+    {
+      "name": "省图渲染统计",
+      "status": "pass",
+      "detail": "FPS 14 / Calls 23 / Tris 27.1k"
+    },
+    {
+      "name": "帧率（无头 SwiftShader）",
+      "status": "warn",
+      "detail": "16.6 fps，仅软件渲染参考值，不代表真实 GPU"
+    },
+    {
+      "name": "城市下钻路由",
+      "status": "pass",
+      "detail": "beihai"
+    },
+    {
+      "name": "城市背景图映射",
+      "status": "pass",
+      "detail": "beihai.jpg / contain"
+    },
+    {
+      "name": "城市景点清单",
+      "status": "pass",
+      "detail": "2 项"
+    },
+    {
+      "name": "城市景点标注",
+      "status": "pass",
+      "detail": "2 个"
+    },
+    {
+      "name": "城市渲染统计",
+      "status": "pass",
+      "detail": "FPS 27 / Calls 5 / Tris 4.3k"
+    },
+    {
+      "name": "背景层缩放/平移稳定",
+      "status": "pass",
+      "detail": "矩形保持不变"
+    },
+    {
+      "name": "3D 相机交互",
+      "status": "pass",
+      "detail": "相机位移 0.0,72.0,92.0 → -47.6,76.7,43.5"
+    },
+    {
+      "name": "景点页打开",
+      "status": "pass",
+      "detail": "beihai-yintan"
+    },
+    {
+      "name": "景点封面加载",
+      "status": "pass",
+      "detail": "/assets/attractions/beihai-yintan.jpg"
+    },
+    {
+      "name": "四篇章 Tab",
+      "status": "pass",
+      "detail": "4 个"
+    },
+    {
+      "name": "AI 讲解员组件",
+      "status": "pass",
+      "detail": "存在"
+    },
+    {
+      "name": "城市徽标透明化",
+      "status": "pass",
+      "detail": "rgba(255, 255, 255, 0.08)"
+    },
+    {
+      "name": "AI 回答",
+      "status": "pass",
+      "detail": "🔧 正在查询天气（桂林 明天）… 明天桂林的天气是晴天，最低气温20度，最高气温26度，风力1-2级，湿度65%。这样…"
+    },
+    {
+      "name": "RAG 参考来源",
+      "status": "pass",
+      "detail": "4 条"
+    },
+    {
+      "name": "工具调用可见",
+      "status": "pass",
+      "detail": "🔧 正在查询天气（桂林 明天）…"
+    },
+    {
+      "name": "数据大屏加载",
+      "status": "pass",
+      "detail": "canvas 就绪"
+    },
+    {
+      "name": "大屏 14 市标牌",
+      "status": "pass",
+      "detail": "14 个"
+    },
+    {
+      "name": "大屏图层开关",
+      "status": "pass",
+      "detail": "8 个"
+    },
+    {
+      "name": "大屏错误提示",
+      "status": "pass",
+      "detail": "无"
+    },
+    {
+      "name": "城市数据一致性",
+      "status": "pass",
+      "detail": "4 城"
+    },
+    {
+      "name": "景点数据一致性",
+      "status": "pass",
+      "detail": "9 景"
+    },
+    {
+      "name": "省图 14 市 GeoJSON",
+      "status": "pass",
+      "detail": "14 features"
+    },
+    {
+      "name": "四城区县 GeoJSON",
+      "status": "pass",
+      "detail": "{\"baise\":12,\"guilin\":17,\"nanning\":12,\"beihai\":4}"
+    },
+    {
+      "name": "四城背景图资源",
+      "status": "pass",
+      "detail": "全部 200"
+    },
+    {
+      "name": "WebGL 上下文稳定性",
+      "status": "pass",
+      "detail": "无丢失"
+    },
+    {
+      "name": "未捕获 JS 异常",
+      "status": "pass",
+      "detail": "0"
+    },
+    {
+      "name": "控制台 error",
+      "status": "pass",
+      "detail": "0"
+    },
+    {
+      "name": "网络请求失败",
+      "status": "pass",
+      "detail": "0"
+    },
+    {
+      "name": "HTTP 4xx/5xx",
+      "status": "pass",
+      "detail": "0"
+    }
+  ],
+  "metrics": {
+    "homeReadyMs": 4026,
+    "homePerfNow": 4023,
+    "home": {
+      "provinceReady": true,
+      "cities": 4,
+      "legend": 4,
+      "mapLabels": 14,
+      "canvas": true,
+      "bgImage": "url(\"http://localhost:5173/shanshui-bg.jpg\")",
+      "overlay": "rgba(245, 240, 230, 0.4)",
+      "riverTracks": 2,
+      "mistClouds": 3,
+      "domNodes": 267,
+      "heapMB": 27,
+      "resources": 64,
+      "voiceSynth": true,
+      "mediaDevices": true,
+      "speechRec": true
+    },
+    "homeStats": {
+      "fps": 14,
+      "calls": 23,
+      "tris": 27.1
+    },
+    "rafFps": 16.6,
+    "city": {
+      "current": "beihai",
+      "bg": "url(\"http://localhost:5173/city-bg/beihai.jpg\")",
+      "size": "contain",
+      "spots": 2,
+      "spotLabels": 2,
+      "canvas": true,
+      "stats": "FPS 27 · Calls 5 · Tris 4.3k",
+      "backgroundRect": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 900,
+        "top": 0,
+        "right": 1440,
+        "bottom": 900,
+        "left": 0
+      }
+    },
+    "cityStats": {
+      "fps": 27,
+      "calls": 5,
+      "tris": 4.3
+    },
+    "stability": {
+      "bgStable": true,
+      "camMoved": true,
+      "camBefore": [
+        0,
+        72,
+        92
+      ],
+      "camAfter": [
+        -47.59163558374571,
+        76.66674273727688,
+        43.47161031949659
+      ]
+    },
+    "attraction": {
+      "title": "北海银滩",
+      "badge": "北海 · 北海蓝",
+      "badgeBg": "rgba(255, 255, 255, 0.08)",
+      "badgeColor": "rgb(43, 43, 43)",
+      "cover": "/assets/attractions/beihai-yintan.jpg",
+      "coverLoaded": true,
+      "tabs": 4,
+      "narrator": true,
+      "panelBg": "rgba(255, 255, 255, 0.42)",
+      "currentAttraction": "beihai-yintan"
+    },
+    "chat": {
+      "answer": "🔧 正在查询天气（桂林 明天）… 明天桂林的天气是晴天，最低气温20度，最高气温26度，风力1-2级，湿度65%。这样的天气非常适合去漓江游览，但也要注意防晒和补水哦。漓江·概览漓江·风物延伸漓江·地理科普象鼻山·风物延伸",
+      "sources": 4,
+      "tools": [
+        "🔧 正在查询天气（桂林 明天）…"
+      ],
+      "planHeader": "",
+      "planDays": 0,
+      "hasError": false,
+      "mode": "tool"
+    },
+    "screen": {
+      "root": true,
+      "labels": 14,
+      "switches": 8,
+      "loadError": "",
+      "stats": "",
+      "canvas": true
+    },
+    "data": {
+      "cities": 4,
+      "attractions": 9,
+      "provinceFeatures": 14,
+      "geojson": {
+        "baise": 12,
+        "guilin": 17,
+        "nanning": 12,
+        "beihai": 4
+      },
+      "bgs": {
+        "baise": 200,
+        "nanning": 200,
+        "guilin": 200,
+        "beihai": 200
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    "ctxLost": 0,
+    "domNodesFinal": 110,
+    "consoleErrorCount": 0,
+    "consoleWarningCount": 5,
+    "pageErrorCount": 0,
+    "failedRequestCount": 0,
+    "httpErrorCount": 0
+  },
+  "anomalies": {
+    "consoleErrors": [],
+    "consoleWarnings": [
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+    ],
+    "pageErrors": [],
+    "failedRequests": [],
+    "httpErrors": []
+  }
+}

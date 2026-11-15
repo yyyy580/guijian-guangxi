@@ -1,5 +1,27 @@
 <template>
   <div class="map-stage">
+    <!-- 最底层：青绿山水画原图 + 米黄宣纸雾化遮罩（3D 画布透明，地图漂浮在画中水面） -->
+    <div class="stage-bg" aria-hidden="true"></div>
+
+    <!-- 画中河流：两层程序化无缝流光横向位移，参数见 feature.flags.riverFlow -->
+    <div
+      v-if="riverFlow.enabled"
+      class="river-flow"
+      :class="{ reverse: riverFlow.reversed }"
+      :style="riverFlowStyle"
+      aria-hidden="true"
+    >
+      <span class="flow-track flow-a"></span>
+      <span class="flow-track flow-b"></span>
+    </div>
+
+    <!-- 山水之间的慢雾：3 团白色高斯模糊椭圆，极慢漂移（垫在 3D 画布之下） -->
+    <div class="stage-mist" aria-hidden="true">
+      <span class="cloud cloud-a"></span>
+      <span class="cloud cloud-b"></span>
+      <span class="cloud cloud-c"></span>
+    </div>
+
     <!-- 夜空氛围层：四色光雾 + 星尘 + 底部悬浮辉光（纯装饰，垫在 3D 画布底下） -->
     <div class="nebula" aria-hidden="true"></div>
     <div class="starfield" aria-hidden="true">
@@ -87,6 +109,77 @@ const emit = defineEmits(['drill', 'ready'])
 const tooltip = reactive({ show: false, name: '', x: 0, y: 0, isFour: false })
 let api = null
 
+/** 河流流光纹理：程序化正弦水纹，横向整周期 → repeat-x 无缝；双层柔笔 + 飞白短光。
+ *  生成一次 data URL，运行期只做 transform 位移（GPU 合成，不逐帧重绘）。 */
+function makeRiverTexture({ width = 1024, height = 256, strokes = 12, seed = 7 } = {}) {
+  let s = seed >>> 0
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0
+    return s / 4294967296
+  }
+  const c = document.createElement('canvas')
+  c.width = width
+  c.height = height
+  const g = c.getContext('2d')
+  g.lineCap = 'round'
+  for (let i = 0; i < strokes; i++) {
+    const baseY = (i + 0.5) * (height / strokes) + (rand() - 0.5) * 6
+    const amp = 2 + rand() * 5
+    const waves = 2 + Math.floor(rand() * 2) // 2~3 个整周期，首尾同相 → 横向无缝
+    const alpha = 0.24 + rand() * 0.26
+    const lw = 1.6 + rand() * 2.2
+    const phase = rand() * Math.PI * 2
+    const cool = rand() > 0.3
+    const waveY = (x) => baseY + Math.sin((x / width) * Math.PI * 2 * waves + phase) * amp
+    const trace = (from, to, dy = 0) => {
+      g.beginPath()
+      for (let x = from; x <= to; x += 6) {
+        const y = waveY(x) + dy
+        x === from ? g.moveTo(x, y) : g.lineTo(x, y)
+      }
+      g.stroke()
+    }
+    // 暗色水纹底：在亮线下方压一道淡墨青，让水面有起伏而非"雨丝"
+    g.strokeStyle = `rgba(56,84,88,${alpha * 0.32})`
+    g.lineWidth = lw * 3.4
+    trace(0, width, 1.6)
+    // 柔边底笔 + 亮笔：双层描边，避免 1px 细线像雨丝
+    g.strokeStyle = cool ? `rgba(255,255,255,${alpha * 0.5})` : `rgba(86,132,142,${alpha * 0.5})`
+    g.lineWidth = lw * 2.6
+    trace(0, width)
+    g.strokeStyle = cool ? `rgba(255,255,255,${alpha})` : `rgba(86,132,142,${alpha * 0.9})`
+    g.lineWidth = lw
+    trace(0, width)
+    // 飞白短光：沿同一波形 2~3 段更亮的短线，暗示流向
+    if (cool) {
+      for (let k = 0; k < 3; k++) {
+        const from = 24 + rand() * (width - 160)
+        const to = from + 28 + rand() * 70
+        g.strokeStyle = `rgba(255,255,255,${Math.min(0.55, alpha + 0.16)})`
+        g.lineWidth = lw * 0.8
+        trace(from, to)
+      }
+    }
+  }
+  return c.toDataURL('image/png')
+}
+
+// 河流参数接口：feature.flags.riverFlow（enabled / speed / direction / opacity）
+const flowCfg = flags.riverFlow || {}
+const riverFlow = {
+  enabled: flowCfg.enabled !== false,
+  reversed: flowCfg.direction === -1,
+  speed: Math.min(3, Math.max(0.1, Number(flowCfg.speed) || 1)),
+  opacity: Math.min(1, Math.max(0, flowCfg.opacity ?? 1)),
+}
+const riverFlowStyle = !riverFlow.enabled ? {} : {
+  '--flow-img-a': `url("${makeRiverTexture({ width: 1024, height: 256, strokes: 12, seed: 7 })}")`,
+  '--flow-img-b': `url("${makeRiverTexture({ width: 1360, height: 320, strokes: 14, seed: 23 })}")`,
+  '--flow-dur-a': `${(64 / riverFlow.speed).toFixed(1)}s`,
+  '--flow-dur-b': `${(96 / riverFlow.speed).toFixed(1)}s`,
+  '--flow-opacity': `${riverFlow.opacity}`,
+}
+
 /** 跳转数据大屏（/screen 独立路由，全屏展示人口光柱/飞线/图层开关） */
 function goScreen() {
   router.push('/screen')
@@ -149,6 +242,152 @@ onBeforeUnmount(() => {
   height: 100%;
   background: radial-gradient(ellipse at 50% 30%, #0c2136 0%, var(--bg-deep) 70%);
   overflow: hidden; /* 光雾/流星出界不产生滚动 */
+  isolation: isolate; /* 建立层叠上下文，保证负层背景图留在舞台内部 */
+}
+
+/* ---------- 青绿山水画底层 ---------- */
+.stage-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  background-image: url('/shanshui-bg.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+/* 米黄宣纸雾化遮罩：压低原图对比度，让 3D 地图成为视觉主体 */
+.stage-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(245, 240, 230, 0.4);
+}
+
+/* ---------- 画中河流：横向流动的粼光 ---------- */
+.river-flow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 56%;
+  height: 22%;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--flow-opacity, 1);
+  /* 椭圆遮罩贴合地图下方水面：横向避开两岸山脚，纵向避开前景村落 */
+  -webkit-mask-image: radial-gradient(ellipse 40% 58% at 50% 60%, #000 0%, #000 55%, transparent 85%);
+  mask-image: radial-gradient(ellipse 40% 58% at 50% 60%, #000 0%, #000 55%, transparent 85%);
+}
+
+.flow-track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background-repeat: repeat-x;
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* 主流水：周期 1024px，位移一个周期后与原图案完全重合 → 无缝循环 */
+.flow-a {
+  width: calc(100% + 1024px);
+  background-image: var(--flow-img-a);
+  background-size: 1024px 100%;
+  animation-name: river-scroll-a;
+  animation-duration: var(--flow-dur-a, 64s);
+}
+
+/* 副流水：不同周期/速度/高度，打散重复感 */
+.flow-b {
+  width: calc(100% + 1360px);
+  background-image: var(--flow-img-b);
+  background-size: 1360px 100%;
+  opacity: 0.55;
+  animation-name: river-scroll-b;
+  animation-duration: var(--flow-dur-b, 96s);
+}
+
+.river-flow.reverse .flow-track {
+  animation-direction: reverse;
+}
+
+@keyframes river-scroll-a {
+  from { transform: translate3d(-1024px, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes river-scroll-b {
+  from { transform: translate3d(-1360px, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+/* ---------- 山水之间的慢雾 ---------- */
+.stage-mist {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cloud {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.2;
+  filter: blur(40px);
+  will-change: transform;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+.cloud-a {
+  left: 3%;
+  top: 15%;
+  width: 38%;
+  height: 16%;
+  animation-name: cloud-drift-a;
+  animation-duration: 120s;
+}
+
+.cloud-b {
+  right: 1%;
+  top: 33%;
+  width: 46%;
+  height: 18%;
+  animation-name: cloud-drift-b;
+  animation-duration: 160s;
+  animation-delay: -40s;
+}
+
+.cloud-c {
+  left: 24%;
+  bottom: 13%;
+  width: 40%;
+  height: 15%;
+  animation-name: cloud-drift-c;
+  animation-duration: 200s;
+  animation-delay: -90s;
+}
+
+@keyframes cloud-drift-a {
+  from { transform: translate3d(-2%, 0, 0) scale(1); }
+  to { transform: translate3d(7%, 3%, 0) scale(1.08); }
+}
+
+@keyframes cloud-drift-b {
+  from { transform: translate3d(3%, 0, 0) scale(1.04); }
+  to { transform: translate3d(-6%, -2%, 0) scale(1); }
+}
+
+@keyframes cloud-drift-c {
+  from { transform: translate3d(0, 2%, 0) scale(1); }
+  to { transform: translate3d(6%, -3%, 0) scale(1.1); }
 }
 
 /* ---------- 夜空氛围层 ---------- */

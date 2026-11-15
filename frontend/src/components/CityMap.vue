@@ -1,5 +1,11 @@
 <template>
   <div class="city-map" :class="`ink-city-${city.id}`">
+    <!-- 城市背景图：底层模糊 cover 补边 + 上层 contain 完整原图（无拉伸），再蒙宣纸雾 -->
+    <div class="city-bg" aria-hidden="true">
+      <div class="city-bg-blur" :style="bgStyle"></div>
+      <div class="city-bg-photo" :style="bgStyle"></div>
+    </div>
+
     <!-- Three.js 画布容器：区县挤出浮雕 + 景点光柱 + 氛围件（视觉与首页省图一致） -->
     <div ref="stageRef" class="map-canvas" :aria-label="`${city.name}3D地图`"></div>
 
@@ -52,7 +58,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import { useCityMap3d } from '@/composables/useCityMap3d'
@@ -61,6 +67,16 @@ import flags from '@/config/feature.flags'
 const props = defineProps({
   city: { type: Object, required: true },
 })
+
+/** 四城背景图（严格按用户给定顺序：百色 / 南宁 / 桂林 / 北海） */
+const CITY_BG = {
+  baise: '/city-bg/baise.jpg',
+  nanning: '/city-bg/nanning.jpg',
+  guilin: '/city-bg/guilin.jpg',
+  beihai: '/city-bg/beihai.jpg',
+}
+const bgUrl = computed(() => CITY_BG[props.city.id] || '')
+const bgStyle = computed(() => (bgUrl.value ? { backgroundImage: `url("${bgUrl.value}")` } : {}))
 const store = useAppStore()
 const stageRef = ref(null)
 const labelEl = ref(null)
@@ -110,10 +126,51 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  isolation: isolate;
   background: radial-gradient(ellipse at 50% 30%, #0c2136 0%, var(--bg-deep) 70%);
 }
 
+/* ---------- 城市背景图 ---------- */
+.city-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 底层：同图 cover + 模糊，填充 contain 留下的留白，不产生空白条 */
+.city-bg-blur {
+  position: absolute;
+  inset: -48px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(30px) saturate(0.85);
+  opacity: 0.55;
+  transform: scale(1.06);
+}
+
+/* 上层：contain 完整显示原图，保持比例、无拉伸变形 */
+.city-bg-photo {
+  position: absolute;
+  inset: 0;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* 宣纸雾化遮罩：降低背景对比度，保证地图与文字可读 */
+.city-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(245, 240, 230, 0.42);
+}
+
 .map-canvas {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   cursor: grab;
@@ -127,6 +184,7 @@ onBeforeUnmount(() => {
 .label-holder {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
   overflow: hidden;
 }
@@ -170,6 +228,7 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 28px;
   left: 36px;
+  z-index: 4;
   user-select: none;
 }
 
@@ -229,6 +288,7 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 36px;
   bottom: 36px;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 10px;

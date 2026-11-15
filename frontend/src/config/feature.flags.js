@@ -14,6 +14,8 @@ export default {
 
   // --- P3 视觉 ---
   inkTheme: true,       // 宣纸青绿主题层：开启加载 ink.css；3D 渲染层为青绿山水基线（关闭仅 UI 回退深色科技风）
+  // 首页山水画水面流光：speed=速度倍率(0.1~3)，direction=1 自左向右 / -1 反向，opacity=整体强度(0~1)
+  riverFlow: { enabled: true, speed: 1, direction: 1, opacity: 1 },
 
   // --- P2 智能 ---
   awakenVideo: true,    // "唤醒风景"：静照切 AI 图生视频（九景素材已预生成，点击懒加载+失败回退）

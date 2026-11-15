@@ -1,4 +1,4 @@
-﻿/**
+﻿﻿/**
  * 广西壮族自治区 3D 数据可视化大屏 —— Three.js 场景编排
  *
  * 结构：本 composable 负责全部 Three.js 生命周期，Vue 组件只关心 UI 开关。
@@ -18,7 +18,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { geoMercator, geoArea } from 'd3-geo'
 import gsap from 'gsap'
-import { makeWaterTexture, makeWaterAlphaTexture, makeTerrainTexture } from './useGuangxiMap3d'
+import { makeTerrainTexture, makeInkRippleGroup } from './useGuangxiMap3d'
 
 /** 14 市常住人口（2020 七普，万人）——光柱高度与标签数字的数据源 */
 export const CITY_POPULATION = {
@@ -454,16 +454,13 @@ export function useGuangxiScreen() {
     buildParticles()
     buildLabels(geojson, project)
 
-    // 水墨云雾底座：极淡灰绿径向渐隐
-    const water = new THREE.Mesh(
-      reg(new THREE.PlaneGeometry(150, 150)),
-      reg(new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#e8eeea'), alphaMap: reg(makeWaterAlphaTexture()),
-        transparent: true, opacity: 0.07, depthWrite: false,
-      })),
-    )
-    water.position.z = -4.2
-    mapRoot.add(water)
+    // 水墨涟漪：山体落水，底缘只留 3 圈极淡石青水波（替代原白色发光底板）
+    const ripples = makeInkRippleGroup()
+    ripples.traverse((o) => {
+      if (o.geometry) reg(o.geometry)
+      if (o.material) reg(o.material)
+    })
+    mapRoot.add(ripples)
 
     // 后期：Bloom 全局辉光（OutputPass 负责 sRGB 输出，缺了画面会发灰）。
     // strength 1.15/threshold 0.08 曾让全场近乎所有像素进辉光、观感刺眼（用户实锤），

@@ -1,0 +1,331 @@
+{
+  "round": 2,
+  "cityId": "guilin",
+  "chatMode": "qa",
+  "timestamp": "2026-11-15T10:13:20.711Z",
+  "pass": 36,
+  "fail": 0,
+  "warn": 1,
+  "checks": [
+    {
+      "name": "首屏 3D 省图就绪",
+      "status": "pass",
+      "detail": "3976ms"
+    },
+    {
+      "name": "首页四城入口",
+      "status": "pass",
+      "detail": "4 个"
+    },
+    {
+      "name": "省图城市标注",
+      "status": "pass",
+      "detail": "14 个"
+    },
+    {
+      "name": "山水画底层背景",
+      "status": "pass",
+      "detail": "已加载"
+    },
+    {
+      "name": "背景宣纸雾化遮罩",
+      "status": "pass",
+      "detail": "rgba(245, 240, 230, 0.4)"
+    },
+    {
+      "name": "河流流光层",
+      "status": "pass",
+      "detail": "2 条无缝轨道"
+    },
+    {
+      "name": "慢雾云层",
+      "status": "pass",
+      "detail": "3 团"
+    },
+    {
+      "name": "省图渲染统计",
+      "status": "pass",
+      "detail": "FPS 14 / Calls 23 / Tris 27.1k"
+    },
+    {
+      "name": "帧率（无头 SwiftShader）",
+      "status": "warn",
+      "detail": "17.2 fps，仅软件渲染参考值，不代表真实 GPU"
+    },
+    {
+      "name": "城市下钻路由",
+      "status": "pass",
+      "detail": "guilin"
+    },
+    {
+      "name": "城市背景图映射",
+      "status": "pass",
+      "detail": "guilin.jpg / contain"
+    },
+    {
+      "name": "城市景点清单",
+      "status": "pass",
+      "detail": "2 项"
+    },
+    {
+      "name": "城市景点标注",
+      "status": "pass",
+      "detail": "2 个"
+    },
+    {
+      "name": "城市渲染统计",
+      "status": "pass",
+      "detail": "FPS 27 / Calls 5 / Tris 14.3k"
+    },
+    {
+      "name": "背景层缩放/平移稳定",
+      "status": "pass",
+      "detail": "矩形保持不变"
+    },
+    {
+      "name": "3D 相机交互",
+      "status": "pass",
+      "detail": "相机位移 0.0,72.0,92.0 → -47.5,76.6,43.7"
+    },
+    {
+      "name": "景点页打开",
+      "status": "pass",
+      "detail": "guilin-lijiang"
+    },
+    {
+      "name": "景点封面加载",
+      "status": "pass",
+      "detail": "/assets/attractions/guilin-lijiang.jpg"
+    },
+    {
+      "name": "四篇章 Tab",
+      "status": "pass",
+      "detail": "4 个"
+    },
+    {
+      "name": "AI 讲解员组件",
+      "status": "pass",
+      "detail": "存在"
+    },
+    {
+      "name": "城市徽标透明化",
+      "status": "pass",
+      "detail": "rgba(255, 255, 255, 0.08)"
+    },
+    {
+      "name": "AI 回答",
+      "status": "pass",
+      "detail": "桂林啊，好玩的地方可多了！像漓江，那可是桂林山水甲天下的精华段，你一定要去体验一下竹筏游，从兴坪到九马画山段，特别美。还…"
+    },
+    {
+      "name": "RAG 参考来源",
+      "status": "pass",
+      "detail": "4 条"
+    },
+    {
+      "name": "数据大屏加载",
+      "status": "pass",
+      "detail": "canvas 就绪"
+    },
+    {
+      "name": "大屏 14 市标牌",
+      "status": "pass",
+      "detail": "14 个"
+    },
+    {
+      "name": "大屏图层开关",
+      "status": "pass",
+      "detail": "8 个"
+    },
+    {
+      "name": "大屏错误提示",
+      "status": "pass",
+      "detail": "无"
+    },
+    {
+      "name": "城市数据一致性",
+      "status": "pass",
+      "detail": "4 城"
+    },
+    {
+      "name": "景点数据一致性",
+      "status": "pass",
+      "detail": "9 景"
+    },
+    {
+      "name": "省图 14 市 GeoJSON",
+      "status": "pass",
+      "detail": "14 features"
+    },
+    {
+      "name": "四城区县 GeoJSON",
+      "status": "pass",
+      "detail": "{\"baise\":12,\"guilin\":17,\"nanning\":12,\"beihai\":4}"
+    },
+    {
+      "name": "四城背景图资源",
+      "status": "pass",
+      "detail": "全部 200"
+    },
+    {
+      "name": "WebGL 上下文稳定性",
+      "status": "pass",
+      "detail": "无丢失"
+    },
+    {
+      "name": "未捕获 JS 异常",
+      "status": "pass",
+      "detail": "0"
+    },
+    {
+      "name": "控制台 error",
+      "status": "pass",
+      "detail": "0"
+    },
+    {
+      "name": "网络请求失败",
+      "status": "pass",
+      "detail": "0"
+    },
+    {
+      "name": "HTTP 4xx/5xx",
+      "status": "pass",
+      "detail": "0"
+    }
+  ],
+  "metrics": {
+    "homeReadyMs": 3976,
+    "homePerfNow": 3977,
+    "home": {
+      "provinceReady": true,
+      "cities": 4,
+      "legend": 4,
+      "mapLabels": 14,
+      "canvas": true,
+      "bgImage": "url(\"http://localhost:5173/shanshui-bg.jpg\")",
+      "overlay": "rgba(245, 240, 230, 0.4)",
+      "riverTracks": 2,
+      "mistClouds": 3,
+      "domNodes": 267,
+      "heapMB": 33.8,
+      "resources": 64,
+      "voiceSynth": true,
+      "mediaDevices": true,
+      "speechRec": true
+    },
+    "homeStats": {
+      "fps": 14,
+      "calls": 23,
+      "tris": 27.1
+    },
+    "rafFps": 17.2,
+    "city": {
+      "current": "guilin",
+      "bg": "url(\"http://localhost:5173/city-bg/guilin.jpg\")",
+      "size": "contain",
+      "spots": 2,
+      "spotLabels": 2,
+      "canvas": true,
+      "stats": "FPS 27 · Calls 5 · Tris 14.3k",
+      "backgroundRect": {
+        "x": 0,
+        "y": 0,
+        "width": 1440,
+        "height": 900,
+        "top": 0,
+        "right": 1440,
+        "bottom": 900,
+        "left": 0
+      }
+    },
+    "cityStats": {
+      "fps": 27,
+      "calls": 5,
+      "tris": 14.3
+    },
+    "stability": {
+      "bgStable": true,
+      "camMoved": true,
+      "camBefore": [
+        0,
+        72,
+        92
+      ],
+      "camAfter": [
+        -47.465318216156135,
+        76.59765994233608,
+        43.730723539032205
+      ]
+    },
+    "attraction": {
+      "title": "漓江",
+      "badge": "桂林 · 桂林青",
+      "badgeBg": "rgba(255, 255, 255, 0.08)",
+      "badgeColor": "rgb(43, 43, 43)",
+      "cover": "/assets/attractions/guilin-lijiang.jpg",
+      "coverLoaded": true,
+      "tabs": 4,
+      "narrator": true,
+      "panelBg": "rgba(255, 255, 255, 0.42)",
+      "currentAttraction": "guilin-lijiang"
+    },
+    "chat": {
+      "answer": "桂林啊，好玩的地方可多了！像漓江，那可是桂林山水甲天下的精华段，你一定要去体验一下竹筏游，从兴坪到九马画山段，特别美。还有象鼻山，它的传说可有意思了，说是天帝的战将化成的，现在还能看到象背上的宝塔。而且象山公园就在市中心，晚上还可以去两江四湖夜游，风景美得不行。别忘了尝尝桂林米粉，那味道正宗极了！",
+      "sources": 4,
+      "tools": [],
+      "planHeader": "",
+      "planDays": 0,
+      "hasError": false,
+      "mode": "qa"
+    },
+    "screen": {
+      "root": true,
+      "labels": 14,
+      "switches": 8,
+      "loadError": "",
+      "stats": "",
+      "canvas": true
+    },
+    "data": {
+      "cities": 4,
+      "attractions": 9,
+      "provinceFeatures": 14,
+      "geojson": {
+        "baise": 12,
+        "guilin": 17,
+        "nanning": 12,
+        "beihai": 4
+      },
+      "bgs": {
+        "baise": 200,
+        "nanning": 200,
+        "guilin": 200,
+        "beihai": 200
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    "ctxLost": 0,
+    "domNodesFinal": 110,
+    "consoleErrorCount": 0,
+    "consoleWarningCount": 5,
+    "pageErrorCount": 0,
+    "failedRequestCount": 0,
+    "httpErrorCount": 0
+  },
+  "anomalies": {
+    "consoleErrors": [],
+    "consoleWarnings": [
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+      "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+    ],
+    "pageErrors": [],
+    "failedRequests": [],
+    "httpErrors": []
+  }
+}

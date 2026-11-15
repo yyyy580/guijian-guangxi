@@ -101,6 +101,105 @@ let onFirstPlayCb = null
 let onAllPlayedCb = null
 let firstSoundFired = false
 
+// 服务端 TTS 熔断：余额不足/未配置时自动切本地语音，只探测一次，后续句子不再请求
+let ttsRemoteState = 'unknown' // unknown | ok | off
+let ttsProbe = null
+let ttsProbeOwner = null
+const ttsFallbackEvents = []
+const TTS_BALANCE_RE = /余额不足|无可用资源包|1113/i
+
+/** 静默记录一次切换事件（仅控制台 info + 内存日志，不弹窗、不打断播放） */
+function recordTtsFallback(status, detail) {
+  if (ttsRemoteState === 'off') return
+  ttsRemoteState = 'off'
+  const text = String(detail || '')
+  const event = {
+    at: new Date().toISOString(),
+    status,
+    reason: TTS_BALANCE_RE.test(text) ? 'balance' : status === 503 ? 'not-configured' : 'unavailable',
+    detail: text.slice(0, 200),
+    mode: 'local',
+  }
+  ttsFallbackEvents.push(event)
+  try {
+    console.info('[桂见广西][TTS] 服务端语音不可用，已自动切换本地语音', event)
+    window.__gxVoiceFallbackLog = ttsFallbackEvents.slice()
+  } catch {
+    // 日志写入失败不影响语音主流程
+  }
+}
+
+/** 读取服务端 TTS 结果：成功返回 blob；失败返回状态/详情供熔断判断 */
+function fetchTtsRaw(text) {
+  return fetch('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '')
+        return { ok: false, blob: null, status: res.status, detail }
+      }
+      return { ok: true, blob: await res.blob(), status: res.status, detail: '' }
+    })
+    .catch((e) => ({ ok: false, blob: null, status: 0, detail: String(e?.message || e) }))
+}
+
+/**
+ * 取一句的服务端音频：首次未知状态只发一个探测请求；
+ * 探测成功 → 后续正常请求；探测命中余额不足/未配置 → 全局切本地，后续句子零请求。
+ */
+function remoteBlobFor(item) {
+  if (ttsRemoteState === 'off') {
+    item.failed = true
+    return Promise.resolve(null)
+  }
+  if (ttsRemoteState === 'ok') {
+    return fetchTtsRaw(item.text).then((r) => {
+      if (!r.ok) {
+        item.failed = true
+        if (TTS_BALANCE_RE.test(r.detail) || r.status === 402 || r.status === 503) {
+          recordTtsFallback(r.status, r.detail)
+        }
+        return null
+      }
+      return r.blob
+    })
+  }
+  // unknown：同一时刻只允许一个探测请求，避免整段讲解同时打爆 /api/tts
+  if (!ttsProbe) {
+    ttsProbeOwner = item
+    ttsProbe = fetchTtsRaw(item.text).then((r) => {
+      if (r.ok) {
+        ttsRemoteState = 'ok'
+      } else if (TTS_BALANCE_RE.test(r.detail) || r.status === 402 || r.status === 503) {
+        recordTtsFallback(r.status, r.detail)
+      } else {
+        ttsProbe = null // 瞬时网络错误：允许后续句子重新探测
+      }
+      return r
+    })
+  }
+  return ttsProbe.then((r) => {
+    if (!r.ok) {
+      item.failed = true
+      return null
+    }
+    if (item === ttsProbeOwner) return r.blob
+    return fetchTtsRaw(item.text).then((r2) => {
+      if (!r2.ok) {
+        item.failed = true
+        if (TTS_BALANCE_RE.test(r2.detail) || r2.status === 402 || r2.status === 503) {
+          recordTtsFallback(r2.status, r2.detail)
+        }
+        return null
+      }
+      return r2.blob
+    })
+  })
+}
+
 /** 语音队列是否繁忙（正在播放或有待播句子） */
 export function isTtsBusy() {
   return ttsPumping || ttsQueue.length > 0
@@ -109,6 +208,11 @@ export function isTtsBusy() {
 /** 是否已有句子进入语音队列（后端 sentence 事件可达性判断用） */
 export function ttsQueueActive() {
   return ttsQueue.length > 0
+}
+
+/** 调试/自检用：读取本次会话的 TTS 静默切换记录 */
+export function getTtsFallbackEvents() {
+  return ttsFallbackEvents.slice()
 }
 
 /**
@@ -122,19 +226,8 @@ export function enqueueTtsSentence(text, opts = {}) {
   if (opts.onPlay) onFirstPlayCb = opts.onPlay
   if (opts.onAllPlayed) onAllPlayedCb = opts.onAllPlayed
   const item = { text: text.trim(), blobPromise: null, failed: false }
-  item.blobPromise = fetch('/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: item.text }),
-  })
-    .then((res) => {
-      if (!res.ok) throw new Error(`TTS(${res.status})`)
-      return res.blob()
-    })
-    .catch(() => {
-      item.failed = true // 标记失败，泵播放该项时走本地兜底
-      return null
-    })
+  // 统一走熔断器：余额不足时只探测一次，后续句子直接本地合成，零额外请求
+  item.blobPromise = remoteBlobFor(item)
   ttsQueue.push(item)
   pumpTts(ttsGeneration)
 }

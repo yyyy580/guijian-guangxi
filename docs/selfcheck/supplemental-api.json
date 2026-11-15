@@ -1,0 +1,164 @@
+{
+  "timestamp": "2026-11-15T10:18:41.386Z",
+  "contentApi": {
+    "health": {
+      "status": 200,
+      "length": 79
+    },
+    "cities": {
+      "status": 200,
+      "length": 1461
+    },
+    "attraction": {
+      "status": 200,
+      "length": 908
+    },
+    "geojson": {
+      "status": 200,
+      "length": 82892
+    },
+    "foods": {
+      "status": 200,
+      "length": 969
+    }
+  },
+  "chat": {
+    "first": {
+      "status": 200,
+      "types": [
+        "sources",
+        "delta",
+        "done"
+      ],
+      "length": 182,
+      "answer": "桂林好玩的地方可多了！像漓江就美得不可方物，尤其是4-5月烟雨漓江，景色最是迷人。你可以乘坐竹筏游兴坪至九马画山段，还能尝到阳朔啤酒鱼。相公山看日出，兴坪古镇住一晚，那是摄影爱好者的标配。还有象鼻山，听传说它曾是天帝的战将，化作石山守护着桂林。清晨的时候去象山公园，光线柔和，是拍照的好时机。周边的正阳步行街、尚水街小吃也不容错过，桂林米粉的味道一尝就知道地道了。",
+      "sources": [
+        {
+          "name": "漓江",
+          "section": "风物延伸"
+        },
+        {
+          "name": "漓江",
+          "section": "概览"
+        },
+        {
+          "name": "象鼻山",
+          "section": "民间传说"
+        },
+        {
+          "name": "象鼻山",
+          "section": "风物延伸"
+        }
+      ]
+    },
+    "multiTurn": {
+      "status": 200,
+      "types": [
+        "sources",
+        "delta",
+        "done"
+      ],
+      "sources": [
+        {
+          "name": "漓江",
+          "section": "风物延伸"
+        },
+        {
+          "name": "漓江",
+          "section": "概览"
+        },
+        {
+          "name": "漓江",
+          "section": "地理科普"
+        },
+        {
+          "name": "象鼻山",
+          "section": "风物延伸"
+        }
+      ]
+    },
+    "tool": {
+      "status": 200,
+      "types": [
+        "sources",
+        "tool_call",
+        "delta",
+        "done"
+      ],
+      "calls": [
+        {
+          "name": "getWeather",
+          "args": "{\"city\": \"桂林\", \"date\": \"明天\"}"
+        }
+      ],
+      "length": 71,
+      "answer": "明天桂林的天气是晴天，温度适宜，最低气温20度，最高气温26度，风力1-2级，湿度65%。这样的天气非常适合去漓江游玩，不过记得要防晒补水哦。"
+    }
+  },
+  "planRuns": [
+    {
+      "status": 200,
+      "days": 3,
+      "itinerary": 3,
+      "spots": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "status": 200,
+      "days": 3,
+      "itinerary": 1,
+      "spots": [
+        1
+      ]
+    },
+    {
+      "status": 200,
+      "days": 3,
+      "itinerary": 2,
+      "spots": [
+        1,
+        2
+      ]
+    }
+  ],
+  "narrate": {
+    "status": 200,
+    "types": [
+      "delta",
+      "sentence",
+      "done"
+    ],
+    "sentences": 13,
+    "first": "百色起义纪念馆！"
+  },
+  "tts": {
+    "status": 502,
+    "contentType": "application/json",
+    "body": "{\"error\":\"请求过于频繁(429)：{\\\"error\\\":{\\\"code\\\":\\\"1113\\\",\\\"message\\\":\\\"余额不足或无可用资源包,请充值。\\\"}}\"}"
+  },
+  "vision": {
+    "status": 200,
+    "text": "这张照片展示了美丽的自然风光，几艘竹筏在清澈的漓江上缓缓行驶，背景是连绵起伏的喀斯特地貌山峰，绿树成荫，景色宜人。阳光洒在水面上，波光粼粼，给人一种宁静而和谐的感觉。\n\n建议：乘坐竹筏游览漓江，感受大自然的鬼斧神工和宁静之美。"
+  },
+  "dataConsistency": {
+    "cities": 4,
+    "attractions": 9,
+    "provinceFeatures": 14,
+    "cityGeojson": {
+      "baise": 12,
+      "guilin": 17,
+      "nanning": 12,
+      "beihai": 4
+    },
+    "allAttractionStatuses": "draft",
+    "cityBackgrounds": {
+      "baise": 200,
+      "nanning": 200,
+      "guilin": 200,
+      "beihai": 200
+    }
+  }
+}
