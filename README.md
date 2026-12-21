@@ -50,9 +50,72 @@ guijian-guangxi/
 └─ docs/        技术文档 / 开发计划方案 / data-testid 矩阵 / 7c 验收报告
 ```
 
-详细设计见 [docs/技术文档.md](docs/技术文档.md) 与 [docs/开发计划方案-v0.1.md](docs/开发计划方案-v0.1.md)；测试与验收见 [docs/testid-matrix.md](docs/testid-matrix.md) 与 [docs/7c-验收报告.md](docs/7c-验收报告.md)。完整版及 docx/pdf 见赛事材料包；提交历史见 `git log`。
+详细设计见 [docs/技术文档.md](docs/技术文档.md) 与 [docs/开发计划方案-v0.1.md](docs/开发计划方案-v0.1.md)；测试与验收见 [docs/testid-matrix.md](docs/testid-matrix.md) 与 [docs/7c-验收报告.md](docs/7c-验收报告.md)；阶段 9 部署与全新机器验证见 [docs/阶段9-验收报告.md](docs/阶段9-验收报告.md)。完整版及 docx/pdf 见赛事材料包；提交历史见 `git log`。
 
 ## 运行指南
+
+### 快速开始（一键脚本，推荐）
+
+前置：JDK 21+、Maven 3.9+、Node.js 20+（含 npm）。首次启动会自动安装前端依赖（`npm ci`）并由 Maven 下载依赖；E2E 另需 `npx playwright install chromium`。
+
+1. 复制环境变量模板并填写（`.env` 已被 `.gitignore` 排除，严禁提交）：
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Windows PowerShell 用 `Copy-Item .env.example .env`。至少填写 `DEMO_TOKEN`；接入真实模型时设 `LLM_PROVIDER=zhipu` 与 `LLM_API_KEY`（留 `stub` 则占位回复；`zhipu` + 无效 Key 会自动走降级链）。
+2. 一键启动开发模式（后端 8080 + 前端 5173）：
+
+   ```bash
+   bash scripts/dev.sh
+   ```
+
+   Windows：`powershell -ExecutionPolicy Bypass -File scripts\dev.ps1`
+3. 打开 <http://localhost:5173>；脚本会输出访问地址与脱敏后的演示 Token（仅显示前 4 位与长度）。
+4. 生产模式演示（前端 build + 后端 jar + Vite preview 静态托管）：
+
+   ```bash
+   bash scripts/demo.sh
+   ```
+
+   Windows：`powershell -ExecutionPolicy Bypass -File scripts\demo.ps1`
+5. 按 `Ctrl+C` 优雅停止前后端两个进程并释放端口。
+
+> 启动约定：缺少 `.env` 或端口 5173 / 8080 被占用时脚本会提示并退出（不自动 kill 旧进程）；后端启动时自动加载仓库根 `.env`（进程环境变量优先）；`scripts/dev.*` 会把根 `.env` 的 `DEMO_TOKEN` 自动注入为前端 `VITE_DEMO_TOKEN`；前端 `VITE_*` 变量模板见 [frontend/.env.example](frontend/.env.example)。
+>
+> 演示 Token 说明：**演示 Token 非机密**——`VITE_DEMO_TOKEN` 会进入前端构建产物（`demo.*` 打包的 bundle 中可见），仅用于防止误调用；**生产部署需替换为后端会话鉴权**（`X-Session-Token`，`/api/session` 签发）。请求头 `X-Demo-Token` 与 `.env` 的 `DEMO_TOKEN` 常量时间比对，未配置时后端打印 WARN 并禁用该通道（不会静默放行）。
+
+### 环境变量与鉴权（[.env.example](.env.example)）
+
+| 变量 | 说明 |
+|---|---|
+| `DEMO_TOKEN` | 演示门禁 Token（请求头 `X-Demo-Token`）；留空则禁用该通道，仅会话鉴权 |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_FALLBACK_MODEL` / `LLM_VISION_MODEL` / `LLM_EMBEDDING_MODEL` | 大模型配置；`stub` 演示模式无需 Key，`zhipu` 走智谱开放平台 |
+| `TTS_PROVIDER` / `TTS_API_KEY` / `TTS_BASE_URL` / `TTS_MODEL` / `TTS_VOICE` | TTS 配置（默认跟随 `LLM_PROVIDER`，可单独覆盖） |
+| `APP_CORS_ALLOWED_ORIGINS` | 允许的前端来源，逗号分隔，默认 `http://localhost:5173` |
+| `RATE_LIMIT_PER_TOKEN_CONTENT` / `RATE_LIMIT_PER_TOKEN_AI` / `RATE_LIMIT_PER_IP` / `RATE_LIMIT_PER_IP_SESSION` | 限流阈值；代码默认值仍为 30 / 10 / 120 / 10（契约脚本依赖默认 429 语义），模板中为演示放宽值 |
+| `VITE_API_BASE_URL` | 前端 API 基址，默认 `http://localhost:8080`（[frontend/.env.example](frontend/.env.example)） |
+| `VITE_DEMO_TOKEN` | 前端自动携带的 `X-Demo-Token`（非机密，见上） |
+
+### 接入真实 AI（智谱开放平台）
+
+1. 注册 [智谱开放平台](https://open.bigmodel.cn)，控制台「API 密钥」创建 Key（GLM-4-Flash / GLM-4V-Flash 为免费档，演示成本约等于零）
+2. 在 `.env` 中设 `LLM_PROVIDER=zhipu`、`LLM_API_KEY=<你的 Key>`，重新运行一键脚本；也可用进程环境变量覆盖 `.env`
+3. **未配置 Key 也能跑**：`LLM_PROVIDER=stub`（默认）自动进入占位回复模式；`zhipu` + 无效 Key 时问答/讲解自动降级为「AI 服务暂时不可用，已切换至离线讲解模式。」，全链路界面照常可演示
+
+**真实密钥严禁提交入库**：`.env`、`backend/.env`、`frontend/.env` / `.env.development` / `.env.production` 均已被 `.gitignore` 排除；启动日志只打印脱敏 Token 与 `.env` 路径/条目数（不打印值）。
+
+### 公网部署（可选）
+
+- 后端：`cd backend && mvn -B -ntp -DskipTests package` 后以 `java -jar target/guijian-guangxi-backend-0.1.0.jar` 启动（工作目录 `backend/`，内容目录默认 `../content`；建议 HTTPS 反向代理）。
+- 前端：`cd frontend && npm run build`，将 `dist/` 交给任意静态服务器（SPA 回退到 `index.html`）；构建时按需注入 `VITE_API_BASE_URL`（指向公网后端地址）。
+- 必须设置的环境变量（不写具体值，按部署环境填写）：
+  - `LLM_API_KEY`（及 `LLM_PROVIDER=zhipu`）：真实模型密钥；
+  - `DEMO_TOKEN`：演示门禁 Token（公网建议使用高强度随机串，或不设 `VITE_DEMO_TOKEN` 仅走会话鉴权）；
+  - `APP_CORS_ALLOWED_ORIGINS`：实际前端域名（多个用逗号分隔）；
+  - `RATE_LIMIT_PER_TOKEN_CONTENT` / `RATE_LIMIT_PER_TOKEN_AI` / `RATE_LIMIT_PER_IP` / `RATE_LIMIT_PER_IP_SESSION`：按预期并发调整，勿沿用演示放宽值。
+- 注意：前端 bundle 中的 `VITE_DEMO_TOKEN` 对所有访问者可见，公网部署应视为公开标识而非机密，并依赖后端会话鉴权限制实际调用。
 
 ### 性能优化（3D 场景，低端机流畅）
 
@@ -75,45 +138,6 @@ guijian-guangxi/
 | 城市地图 | ≈52 | **33** |
 
 > 说明：本项目 3D 纹理全部为 Canvas 程序化生成（零外部图片资源），无需 webp/ktx2 压缩流程；实拍照片走景点页懒加载链路。FPS 与真机 GPU 强相关——软渲染环境 FPS 仅作链路验证，真机（含核显）可由 dev stats 面板现场读数，draw call 削减在任意设备均等生效。
-
-### 前端（端口 5173）
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### 后端（端口 8080）
-
-首选（Windows 双击即可，交互式粘贴 Key）：
-
-```bash
-cd backend
-./启动后端.bat
-```
-
-或 PowerShell 脚本 / 手动方式：
-
-```bash
-cd backend
-./start-backend.ps1    # 或直接: mvn spring-boot:run
-```
-
-### 接入真实 AI（智谱开放平台）
-
-1. 注册 [智谱开放平台](https://open.bigmodel.cn)，控制台「API 密钥」创建 Key（GLM-4-Flash / GLM-4V-Flash 为免费档，演示成本约等于零）
-2. 启动后端时按脚本提示粘贴 Key；或手动设置环境变量：
-
-```powershell
-$env:LLM_PROVIDER = "zhipu"
-$env:LLM_API_KEY  = "你的Key"
-mvn spring-boot:run
-```
-
-3. **未配置 Key 也能跑**：自动进入 stub 演示模式，问答/讲解以占位内容流式输出，全链路界面照常可演示
-
-环境变量模板见 [.env.example](.env.example)。**真实密钥严禁提交入库**（`.gitignore` 已排除 `.env`，推荐环境变量方式注入）。
 
 ## 团队信息
 
