@@ -7,10 +7,14 @@ import router from './router'
 import flags from './config/feature.flags'
 import { installInkRipple } from './directives/inkRipple'
 import './styles/main.css'
+import './styles/base.css'
+import { bootstrapSkeleton } from './app/skeleton-entry'
+bootstrapSkeleton();
 
 // 暗墨留白主题层：仅在 inkTheme 开启时加载；关闭则 ink.css 完全不参与渲染，
 // 视觉完全回退到改造前的深色科技风（无需改动任何业务组件）
 if (flags.inkTheme) {
+  document.documentElement.classList.add('ink-theme')
   import('./styles/ink.css')
   installInkRipple()
 }

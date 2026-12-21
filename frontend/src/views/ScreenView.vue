@@ -1,8 +1,9 @@
 <template>
-  <div class="screen-root">
-    <!-- 3D 画布与 CSS2D 标签容器 -->
-    <div ref="canvasEl" class="stage"></div>
-    <div ref="labelEl" class="label-holder"></div>
+  <div class="screen-root" data-testid="screen-view">
+    <!-- 2D SVG 降级大屏（无 WebGL / map3D 关闭 / map2DFallback 开启） -->
+    <Screen2D v-if="use2D" />
+    <!-- 3D 画布（CSS2D 标签层由 MapRenderer 在画布容器内自建） -->
+    <div v-else-if="use3D" ref="canvasEl" class="stage"></div>
 
     <!-- 数据加载失败提示 -->
     <div v-if="loadError" class="load-error">{{ loadError }}</div>
@@ -10,7 +11,7 @@
     <!-- 顶部标题 -->
     <header class="hd">
       <div class="hd-line"></div>
-      <h1>广西壮族自治区 · 3D 数据可视化大屏</h1>
+      <h1>{{ use2D ? '广西数据可视化大屏（2D 降级）' : '广西壮族自治区 · 3D 数据可视化大屏' }}</h1>
       <div class="hd-line"></div>
     </header>
 
@@ -20,8 +21,8 @@
     <!-- 返回文旅首页 -->
     <button class="back" @click="$router.push('/')">‹ 返回首页</button>
 
-    <!-- 右侧悬浮控制面板：开关与 Three.js 对象 visible 双向同步 -->
-    <aside class="panel ink-panel">
+    <!-- 右侧悬浮控制面板：开关与 Three.js 对象 visible 双向同步（2D 模式隐藏） -->
+    <aside v-if="!use2D" class="panel ink-panel">
       <h2>图层控制</h2>
       <label v-for="item in switchItems" :key="item.key" class="row">
         <span class="row-name">{{ item.name }}</span>
@@ -39,18 +40,22 @@
     </aside>
     <!-- 底部状态条 -->
     <footer class="ft">
-      <span>14 地级市</span><i></i><span>飞线中心：南宁</span><i></i><span>Three.js · Vue3 · BLOOM</span>
+      <span>14 地级市</span><i></i><span>飞线中心：南宁</span><i></i><span>{{ use2D ? '2D 降级 · Vue3' : 'Three.js · Vue3 · BLOOM' }}</span>
     </footer>
   </div>
 </template>
 
-<script setup>
-import { ref, reactive, onMounted, onUnmounted, watch } from 'vue'
+<script setup lang="ts">
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useGuangxiScreen } from '@/composables/useGuangxiScreen'
+import { isWebGLAvailable, useWebGLLost } from '@/utils/webgl'
+import Screen2D from '@/components/Screen2D.vue'
+import flags from '@/config/feature.flags'
 
-const canvasEl = ref(null)
-const labelEl = ref(null)
+const canvasEl = ref<HTMLElement | null>(null)
 const { init, dispose, setLayerVisible, setColorMode } = useGuangxiScreen()
+const use2D = computed(() => ((!isWebGLAvailable() || !flags.map3D) && flags.map2DFallback) || useWebGLLost().value)
+const use3D = computed(() => flags.map3D && isWebGLAvailable() && !useWebGLLost().value)
 
 /** 图层开关状态：watch 后同步到 Three.js 对象 visible */
 const toggles = reactive({
@@ -64,7 +69,8 @@ const toggles = reactive({
   ring: true,       // 虚线光圈
 })
 
-const switchItems = [
+type ToggleKey = keyof typeof toggles
+const switchItems: Array<{ key: ToggleKey; name: string }> = [
   { key: 'blocks', name: '刷色图' },
   { key: 'beams', name: '光柱' },
   { key: 'flights', name: '飞线' },
@@ -75,7 +81,7 @@ const switchItems = [
   { key: 'ring', name: '光圈' },
 ]
 
-function toggle(key) {
+function toggle(key: ToggleKey): void {
   toggles[key] = !toggles[key]
 }
 
@@ -88,55 +94,22 @@ watch(toggles, (val) => {
 let ready = false
 const loadError = ref('')
 onMounted(async () => {
+  if (!use3D.value) return
+  const container = canvasEl.value
+  if (!container) return
   try {
-    await init(canvasEl.value, labelEl.value)
+    await init(container)
     ready = true
   } catch (err) {
-    loadError.value = err?.message || '3D 场景初始化失败'
+    const errMsg = err instanceof Error ? err.message : ''
+    loadError.value = errMsg || '3D 场景初始化失败'
   }
 })
 
 onUnmounted(() => {
-  if (ready) dispose(canvasEl.value, labelEl.value)
+  if (ready && canvasEl.value) dispose(canvasEl.value)
 })
 </script>
-
-<style>
-/* —— 3D 标牌（CSS2DRenderer 动态插入 DOM，须用全局样式）—— */
-.gx-label-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.gx-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 5px 12px;
-  background: rgba(5, 25, 48, 0.78);
-  border: 1px solid rgba(46, 230, 255, 0.55);
-  border-radius: 4px;
-  box-shadow: 0 0 14px rgba(46, 230, 255, 0.35);
-  transform: translateY(-14px);
-  white-space: nowrap;
-  backdrop-filter: blur(2px);
-}
-
-.gx-label b {
-  color: #bdf3ff;
-  font-size: 13px;
-  letter-spacing: 2px;
-}
-
-.gx-label span {
-  color: #2ee6ff;
-  font-size: 11px;
-  font-family: Consolas, monospace;
-}
-</style>
 
 <style scoped>
 .screen-root {
@@ -150,12 +123,6 @@ onUnmounted(() => {
 .stage {
   position: absolute;
   inset: 0;
-}
-
-.label-holder {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 
 .load-error {
@@ -354,4 +321,24 @@ onUnmounted(() => {
   background: #2ee6ff;
   box-shadow: 0 0 6px #2ee6ff;
 }
+/* ---------- inkTheme 水墨风覆盖（原 ink.css §8.5，6g-5c 迁入 scoped） ---------- */
+html.ink-theme .screen-root{background:var(--ink-bg)}
+html.ink-theme .panel.ink-panel{background:var(--ink-panel);border:1px solid var(--ink-line);border-radius:3px 12px 4px 10px / 10px 4px 12px 3px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html.ink-theme .panel.ink-panel::before{content:'';position:absolute;inset:6px;width:auto;height:auto;border:0;pointer-events:none;background-color:transparent;background-image:linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line)),linear-gradient(var(--ink-line),var(--ink-line));background-size:10px 1px,1px 10px,10px 1px,1px 10px,10px 1px,1px 10px,10px 1px,1px 10px;background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;background-repeat:no-repeat}
+html.ink-theme .panel.ink-panel::after{display:none}
+html.ink-theme .panel h2{color:var(--ink-text)}
+html.ink-theme .panel .row-name{color:var(--ink-text-2)}
+html.ink-theme .panel .switch{background:rgba(255,255,255,.55);border:1px solid var(--ink-line);border-radius:3px 6px 4px 7px}
+html.ink-theme .panel .switch .knob{background:var(--ink-text-2);border-radius:2px}
+html.ink-theme .panel .switch.on{border-color:var(--ink-bamboo);background:color-mix(in srgb,var(--ink-bamboo) 18%,transparent)}
+html.ink-theme .panel .switch.on .knob{background:var(--ink-bamboo)}
+html.ink-theme .panel .switch.on:hover{background:color-mix(in srgb,var(--ink-bamboo) 18%,transparent)}
+html.ink-theme .panel .switch.on::after{content:'';position:absolute;top:-2px;right:-2px;width:5px;height:5px;border-radius:50%;background:var(--ink-seal)}
+html.ink-theme .panel-tip{color:var(--ink-text-2);border-top-color:var(--ink-line)}
+html.ink-theme .back{background:rgba(255,255,255,.55);color:var(--ink-text)}
+html.ink-theme .hd h1{color:var(--ink-text)}
+html.ink-theme .hd-line{height:1px;background:var(--ink-line)}
+html.ink-theme .ft{border:1px solid var(--ink-line);border-radius:3px 8px 4px 7px;background:var(--ink-panel);color:var(--ink-text-2)}
+html.ink-theme .ft i{background:var(--ink-bamboo)}
+html.ink-theme .ink-screen-side{position:absolute;top:112px;left:30px;z-index:9;writing-mode:vertical-rl;font-size:22px;letter-spacing:.35em;color:var(--ink-text-2);opacity:.25;pointer-events:none}
 </style>

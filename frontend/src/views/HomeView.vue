@@ -21,6 +21,9 @@
     <!-- 全局知识问答浮窗（不随视图切换销毁，会话保留） -->
     <ChatPanel v-if="flags.ragChat" />
 
+    <!-- 内容加载失败提示（C-11） -->
+    <div v-if="contentError" data-testid="content-error" class="content-error">{{ contentError }}</div>
+
     <!-- 首屏启动遮罩：四城九景数据 + 省图 3D 初始化任一未就绪即盖住空白，
          loading 文案分两阶段（数据装载 → 场景构建），避免地图闪断 -->
     <Transition name="boot-fade">
@@ -33,17 +36,20 @@
   </div>
 </template>
 
-<script setup>
-import { computed, onMounted } from 'vue'
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import ThreeMapStage from '@/components/ThreeMapStage.vue'
 import CityMap from '@/components/CityMap.vue'
 import AttractionView from '@/components/AttractionView.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
 import flags from '@/config/feature.flags'
 import { useAppStore } from '@/stores/app'
+import type { CityInfo } from '@/stores/app'
 import { welcomeOnce } from '@/composables/useVoice'
+import { listCities, getAttraction } from '@/services/content.service'
 
 const store = useAppStore()
+const contentError = ref('')
 
 /** 四城九景数据就绪信号 */
 const dataBoot = computed(() => !store.cities.length || !Object.keys(store.attractions).length)
@@ -57,16 +63,25 @@ if (import.meta.env.DEV) {
 }
 
 onMounted(async () => {
-  const citiesJson = await fetch('/cities.json').then((r) => r.json())
-  store.setCities(citiesJson.cities)
-  // 九景详情并发拉取（本地静态资源，断网同样可用）
-  const ids = citiesJson.cities.flatMap((c) => c.attractions)
-  const list = await Promise.all(ids.map((id) => fetch(`/attractions/${id}.json`).then((r) => r.json())))
-  store.setAttractions(list)
+  try {
+    const cities = await listCities()
+    store.setCities(cities)
+    // 九景详情并发拉取（经内容 API，会话 token 由 http.ts 注入）
+    const ids: string[] = cities.flatMap((c) =>
+      Array.isArray(c.attractions)
+        ? c.attractions.filter((x: unknown): x is string => typeof x === 'string')
+        : [],
+    )
+    const list = await Promise.all(ids.map((id) => getAttraction(id)))
+    store.setAttractions(list)
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : ''
+    contentError.value = errMsg || '内容加载失败，请刷新重试。'
+  }
 })
 
 /** 省图任一入口（光柱/图例/城市区域）选中城市 → 下钻城市视图 */
-function onDrill(city) {
+function onDrill(city: CityInfo): void {
   if (!flags.cityDrilldown) return
   // 进入城市时播欢迎语：点击自带用户手势，语音可正常触发
   setTimeout(() => welcomeOnce(city), 500)
@@ -152,4 +167,14 @@ function onDrill(city) {
   opacity: 0;
   transform: scale(0.96);
 }
+
+.content-error{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:400;padding:10px 18px;border:1px solid rgba(180,71,47,.45);border-radius:8px;background:rgba(245,240,230,.96);color:#8a2f1f;font-size:13px;pointer-events:none}
+/* ---------- inkTheme 水墨风覆盖（原 ink.css §8.6，6g-5c 迁入 scoped） ---------- */
+html.ink-theme .boot-overlay{background:var(--ink-bg)}
+html.ink-theme .boot-overlay .boot-ring{border-color:var(--ink-line);border-top-color:var(--ink-blue)}
+html.ink-theme .boot-overlay .boot-text{color:var(--ink-text-2)}
+html.ink-theme .boot-overlay .ink-boot-dot{width:6px;height:6px;margin-left:10px;border-radius:50%;background:var(--ink-seal);vertical-align:middle;animation:ink-boot-breathe 1.6s var(--ink-ease) infinite}
+@keyframes ink-boot-breathe{0%,100%{opacity:.35;scale:.85}50%{opacity:1;scale:1.15}}
+html.ink-theme .boot-fade-leave-active{transition:opacity 500ms var(--ink-ease),-webkit-mask-size 500ms var(--ink-ease),mask-size 500ms var(--ink-ease);-webkit-mask-image:radial-gradient(circle,transparent 30%,#000 68%);mask-image:radial-gradient(circle,transparent 30%,#000 68%);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:100% 100%;mask-size:100% 100%}
+html.ink-theme .boot-fade-leave-to{opacity:0;-webkit-mask-size:320% 320%;mask-size:320% 320%}
 </style>

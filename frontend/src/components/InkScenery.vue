@@ -71,7 +71,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // 纯静态装饰组件，无 JS 逻辑
 </script>
 

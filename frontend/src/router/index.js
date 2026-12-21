@@ -13,6 +13,11 @@ const router = createRouter({
       name: 'screen',
       component: () => import('@/views/ScreenView.vue'),
     },
+    {
+      path: '/skeleton',
+      name: 'skeleton',
+      component: () => import('@/views/SkeletonView.vue'),
+    },
   ],
 })
 

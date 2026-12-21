@@ -1,102 +1,26 @@
 <template>
-  <div class="narrator">
+  <div class="narrator" data-testid="narrator-box">
     <div class="n-head">
       <span class="n-avatar">桂桂</span>
       <span class="n-title">AI 讲解员</span>
-      <button class="n-btn" :class="{ stop: playing || loading }" @click="toggle">
+      <button class="n-btn" data-testid="narrator-play" :class="{ stop: playing || loading }" @click="toggle">
         {{ loading ? '准备中…' : playing ? '停止讲解' : '开始讲解' }}
       </button>
     </div>
     <p class="n-subtitle" :class="{ live: loading || playing }">
       {{ subtitle || '点一下，桂桂把这里的景·史·情讲给你听' }}
     </p>
+    <p v-if="ttsMode === 'local'" class="tts-mode" data-testid="tts-mode-local">本地语音</p>
+    <p v-else-if="ttsMode === 'subtitle'" class="tts-mode" data-testid="tts-mode-subtitle">语音暂不可用，已切换为字幕模式。</p>
     <!-- 水墨细墨线进度条：纯 CSS 驱动，随 live 状态显隐，不参与原有布局 -->
     <i class="ink-narrator-progress" aria-hidden="true"></i>
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useAppStore } from '@/stores/app'
-import { narrateStream } from '@/api/ai'
-import { speakFull, stopSpeaking, enqueueTtsSentence, clearTtsQueue, ttsQueueActive } from '@/composables/useVoice'
+<script setup lang="ts">
+import { useNarratorState } from '@/composables/useNarratorState'
 
-const store = useAppStore()
-const attractionId = computed(() => store.currentAttraction?.id)
-
-const subtitle = ref('')
-const playing = ref(false) // 有声播放中（真 TTS 队列或本地兜底）
-const loading = ref(false) // 讲解词流式生成中
-let controller = null
-
-function toggle() {
-  playing.value || loading.value ? stop() : start()
-}
-
-// 与语音输入互斥：用户开始语音提问时（gx:stt-start），停止讲解音频播放，避免回声
-onMounted(() => window.addEventListener('gx:stt-start', stop))
-onUnmounted(() => window.removeEventListener('gx:stt-start', stop))
-
-function start() {
-  if (!attractionId.value) return
-  stop()
-  subtitle.value = ''
-  const ctrl = new AbortController()
-  controller = ctrl
-  loading.value = true
-  // 首字延迟指标：请求发起 → 首句到达 → 首声播放（console 输出，答辩展示优化效果）
-  const t0 = performance.now()
-  let firstSentenceAt = 0
-  let firstSoundDone = false
-  const markFirstSound = () => {
-    if (firstSoundDone) return
-    firstSoundDone = true
-    console.log(`[讲解员] 首声延迟 ${Math.round(performance.now() - t0)}ms（请求→实际出声）`)
-  }
-  // 讲解词流式上字幕（delta）；sentence 事件按句投喂 TTS 队列，边说边播、首句不等全文
-  narrateStream({ attractionId: attractionId.value }, (msg) => {
-    if (msg.type === 'delta') {
-      subtitle.value += msg.text
-    } else if (msg.type === 'sentence') {
-      if (!firstSentenceAt) {
-        firstSentenceAt = performance.now()
-        console.log(`[讲解员] 首句延迟 ${Math.round(firstSentenceAt - t0)}ms（请求→首句生成完）`)
-      }
-      enqueueTtsSentence(msg.text, {
-        onPlay: markFirstSound,
-        onAllPlayed: () => { playing.value = false }, // 队列自然播完：按钮复位为"开始讲解"
-      })
-      playing.value = true // 队列开始出声
-    } else if (msg.type === 'error') {
-      subtitle.value += msg.message || '讲解服务暂时不可用'
-    }
-  }, ctrl.signal)
-    .catch((err) => {
-      if (err.name !== 'AbortError') subtitle.value = '讲解服务暂时不可用，请稍后再试'
-    })
-    .finally(() => {
-      if (ctrl.signal.aborted) return
-      loading.value = false
-      // 兜底：后端无 sentence 事件（旧响应/异常）时队列从未启动，整段本地合成，永不哑火
-      if (!subtitle.value.trim()) return
-      if (!ttsQueueActive()) speakFull(subtitle.value.trim(), () => { playing.value = false })
-    })
-}
-
-/** 停止讲解：中止生成流 + 清空语音队列（在途音频立即暂停）+ 停本地兜底朗读 */
-function stop() {
-  controller?.abort()
-  controller = null
-  clearTtsQueue()
-  stopSpeaking()
-  loading.value = false
-  playing.value = false
-}
-
-onUnmounted(stop)
-
-/** 切换景点：旧讲解立即停止、语音队列立即清空，新景点从零开始 */
-watch(attractionId, () => stop())
+const { subtitle, playing, loading, ttsMode, toggle } = useNarratorState()
 </script>
 
 <style scoped>
@@ -173,4 +97,23 @@ watch(attractionId, () => stop())
   border-left: 2px solid var(--accent);
   padding-left: 10px;
 }
+
+.tts-mode {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+/* ---------- inkTheme 水墨风覆盖（原 ink.css §8.2，6g-5c 迁入 scoped） ---------- */
+html.ink-theme .narrator{position:relative;border:1px solid var(--ink-line);border-radius:3px 9px 4px 8px;background:var(--ink-panel);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+html.ink-theme .n-avatar{background:var(--ink-seal);color:#fffaf0;border-radius:2px}
+html.ink-theme .n-btn{background:rgba(255,255,255,.55);color:var(--ink-text)}
+html.ink-theme .n-btn.stop{background:transparent;border-color:var(--ink-accent);color:var(--ink-accent)}
+html.ink-theme .n-subtitle{letter-spacing:.06em;color:var(--ink-text)}
+html.ink-theme .n-subtitle.live{border-left:2px solid var(--ink-bamboo);animation:ink-subtitle-in 320ms var(--ink-ease) both}
+@keyframes ink-subtitle-in{from{opacity:0}to{opacity:1}}
+html.ink-theme .ink-narrator-progress{position:absolute;left:16px;right:16px;bottom:0;height:2px;background:var(--ink-line);overflow:hidden;opacity:0;transition:opacity 160ms var(--ink-ease)}
+html.ink-theme .n-subtitle.live + .ink-narrator-progress{opacity:1}
+html.ink-theme .ink-narrator-progress::after{content:'';display:block;width:40%;height:100%;background:var(--ink-bamboo);animation:ink-progress-slide 2.4s var(--ink-ease) infinite}
+@keyframes ink-progress-slide{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 </style>

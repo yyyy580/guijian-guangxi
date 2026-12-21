@@ -6,11 +6,10 @@
       <div class="city-bg-photo" :style="bgStyle"></div>
     </div>
 
+    <!-- 2D SVG 降级地图（无 WebGL / map3D 关闭 / map2DFallback 开启） -->
+    <Map2D v-if="use2D" mode="city" :city="city" @pick="pickAttraction" @ready="emit('ready')" />
     <!-- Three.js 画布容器：区县挤出浮雕 + 景点光柱 + 氛围件（视觉与首页省图一致） -->
-    <div ref="stageRef" class="map-canvas" :aria-label="`${city.name}3D地图`"></div>
-
-    <!-- CSS2D 标签层容器：景点名标签（pointer-events none，不挡拖拽/点击） -->
-    <div ref="labelEl" class="label-holder" aria-hidden="true"></div>
+    <div v-else-if="use3D" ref="stageRef" class="map-canvas" :aria-label="`${city.name}3D地图`"></div>
 
     <!-- 景点 hover 跟随提示 -->
     <div
@@ -30,12 +29,13 @@
         v-for="a in store.cityAttractions"
         :key="a.id"
         class="spot-item"
+        :data-testid="use3D ? `attraction-node-${a.id}` : null"
         :style="{ '--city-color': city.color }"
         @click="pickAttraction(a)"
       >
         <i class="dot" :style="{ background: city.color, boxShadow: `0 0 8px ${city.color}` }"></i>
         <span class="name">{{ a.name }}</span>
-        <span class="tags">{{ a.tags.join(' / ') }}</span>
+        <span class="tags">{{ (a.tags ?? []).join(' / ') }}</span>
       </button>
     </aside>
 
@@ -57,19 +57,25 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAppStore } from '@/stores/app'
 import { useCityMap3d } from '@/composables/useCityMap3d'
+import type { CityMap3dApi } from '@/composables/useCityMap3d'
 import flags from '@/config/feature.flags'
+import { isWebGLAvailable, useWebGLLost } from '@/utils/webgl'
+import Map2D from '@/components/Map2D.vue'
+import type { CityInfo } from '@/stores/app'
 
-const props = defineProps({
-  city: { type: Object, required: true },
-})
+/** 景点拾取载荷（与 Map2D 本地 AttractionInfo / store AttractionInfo 的最小公共结构对齐） */
+type CitySpotPick = { id: string; name: string; coord?: [number, number] }
+
+const props = defineProps<{ city: CityInfo }>()
+const emit = defineEmits(['ready'])
 
 /** 四城背景图（严格按用户给定顺序：百色 / 南宁 / 桂林 / 北海） */
-const CITY_BG = {
+const CITY_BG: Record<string, string> = {
   baise: '/city-bg/baise.jpg',
   nanning: '/city-bg/nanning.jpg',
   guilin: '/city-bg/guilin.jpg',
@@ -78,13 +84,14 @@ const CITY_BG = {
 const bgUrl = computed(() => CITY_BG[props.city.id] || '')
 const bgStyle = computed(() => (bgUrl.value ? { backgroundImage: `url("${bgUrl.value}")` } : {}))
 const store = useAppStore()
-const stageRef = ref(null)
-const labelEl = ref(null)
-let api = null
+const stageRef = ref<HTMLElement | null>(null)
+let api: CityMap3dApi | null = null
+const use2D = computed(() => ((!isWebGLAvailable() || !flags.map3D) && flags.map2DFallback) || useWebGLLost().value)
+const use3D = computed(() => flags.map3D && isWebGLAvailable() && !useWebGLLost().value)
 const tooltip = reactive({ show: false, name: '', summary: '', x: 0, y: 0 })
 
 /** 点击景点：flyTransition 开 → 贝塞尔飞抵光柱上方再弹卡片；关 → 硬切原逻辑 */
-function pickAttraction(a) {
+function pickAttraction(a: CitySpotPick): void {
   if (flags.flyTransition && api) {
     api.flyTo(a.id, { onArrive: () => store.openAttraction(a) })
   } else {
@@ -93,9 +100,16 @@ function pickAttraction(a) {
 }
 
 onMounted(async () => {
-  api = useCityMap3d()
+  if (!use3D.value) {
+    emit('ready')
+    return
+  }
+  const container = stageRef.value
+  if (!container) return
+  const instance = useCityMap3d()
+  api = instance
   try {
-    await api.init(stageRef.value, labelEl.value, {
+    await instance.init(container, {
       city: props.city,
       attractions: store.cityAttractions,
       onPick: pickAttraction,
@@ -103,7 +117,7 @@ onMounted(async () => {
         tooltip.show = !!info
         if (info) {
           tooltip.name = info.attraction.name
-          tooltip.summary = info.attraction.summary.slice(0, 42) + '…'
+          tooltip.summary = (info.attraction.summary ?? '').slice(0, 42) + '…'
           tooltip.x = info.x
           tooltip.y = info.y
         }
@@ -111,12 +125,13 @@ onMounted(async () => {
     })
   } catch (err) {
     console.error('城市地图加载失败', err)
-    ElMessage.error(err?.message || `${props.city.fullName}地图加载失败`)
+    const errMsg = err instanceof Error ? err.message : ''
+    ElMessage.error(errMsg || `${props.city.fullName}地图加载失败`)
   }
 })
 
 onBeforeUnmount(() => {
-  api?.dispose(stageRef.value, labelEl.value)
+  if (stageRef.value) api?.dispose(stageRef.value)
   api = null
 })
 </script>
@@ -178,15 +193,6 @@ onBeforeUnmount(() => {
 
 .map-canvas:active {
   cursor: grabbing;
-}
-
-/* CSS2D 标签层宿主：整面覆盖画布但不拦截交互 */
-.label-holder {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  overflow: hidden;
 }
 
 /* ---------- 景点 hover 提示 ---------- */
@@ -341,20 +347,26 @@ onBeforeUnmount(() => {
   color: var(--text-dim);
   margin-left: auto;
 }
+/* ---------- inkTheme 水墨风覆盖（原 ink.css §8.4/§8.8，6g-5c 迁入 scoped） ---------- */
+html.ink-theme .city-map{background:var(--ink-bg)}
+html.ink-theme .city-head h2{color:var(--ink-text) !important}
+html.ink-theme .city-head p{color:var(--ink-text-2)}
+html.ink-theme .hint.ink-panel{padding:6px 14px;border-radius:3px 8px 4px 7px;color:var(--ink-text-2)}
+html.ink-theme .spot-tip.ink-panel{background:var(--ink-panel);border:1px solid var(--ink-line);border-radius:3px 8px 4px 7px}
+html.ink-theme .hint.ink-panel::before,html.ink-theme .spot-tip.ink-panel::before{display:none}
+html.ink-theme .spot-tip b{color:var(--ink-text)}
+html.ink-theme .spot-tip span,html.ink-theme .spot-tip i{color:var(--ink-text-2)}
+html.ink-theme .back-btn{background:rgba(255,255,255,.55);color:var(--ink-text)}
+html.ink-theme .spot-item{position:relative;background:#f7f0dd;border:1px solid var(--ink-line);border-left:3px solid #8a7a5e;border-radius:1px;color:var(--ink-text)}
+html.ink-theme .spot-item::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ink-bamboo);opacity:0;transition:opacity 160ms var(--ink-ease)}
+html.ink-theme .spot-item:hover,html.ink-theme .spot-item:focus-visible{border-color:var(--ink-blue);background-color:rgba(255,255,255,.72);background-image:radial-gradient(120% 120% at 20% 20%,color-mix(in srgb,var(--ink-bamboo) 20%,transparent),transparent 65%),radial-gradient(120% 120% at 80% 80%,color-mix(in srgb,var(--ink-blue) 16%,transparent),transparent 68%)}
+html.ink-theme .spot-item:hover::before,html.ink-theme .spot-item:focus-visible::before{opacity:1}
+html.ink-theme .spot-item .dot{display:none}
+html.ink-theme .spot-item .tags{color:var(--ink-text-2)}
+html.ink-theme .ink-city-poem{position:absolute;top:50%;right:34px;transform:translateY(-50%);writing-mode:vertical-rl;font-size:18px;letter-spacing:.3em;color:var(--ink-text);opacity:.3;pointer-events:none;user-select:none;z-index:5}
+html.ink-theme .ink-city-guilin .ink-city-poem::after{content:'江作青罗带，山如碧玉篸'}
+html.ink-theme .ink-city-nanning .ink-city-poem::after{content:'绿城半入云，邕水绕青山'}
+html.ink-theme .ink-city-baise .ink-city-poem::after{content:'千峰赤壁立，一水绕边城'}
+html.ink-theme .ink-city-beihai .ink-city-poem::after{content:'潮平两岸阔，银滩接天光'}
 </style>
 
-<style>
-/* CSS2D 景点标签（JS 动态创建，scoped 不生效，必须全局）：
-   白字 + 城市色辉光（--spot-color 由 composable 按城市注入） */
-.gx-spot-label {
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: 2px;
-  white-space: nowrap;
-  text-shadow:
-    0 0 8px var(--spot-color, rgba(46, 230, 255, 0.9)),
-    0 0 16px rgba(0, 180, 255, 0.5),
-    0 1px 3px rgba(0, 0, 0, 0.65);
-}
-</style>
