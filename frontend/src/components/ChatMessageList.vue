@@ -50,8 +50,9 @@ import ChatSourceList from '@/components/ChatSourceList.vue'
 
 interface ToolCall { name: string; status: string; summary: string }
 interface PlanItem { attractionId: string; title: string; period: string }
+interface ChatSource { attractionId: string; title: string }
 interface PlanDay { day: number; cityId: string; items: PlanItem[] }
-interface Message { role: 'user' | 'assistant'; text: string; image?: string; vision?: 'result' | 'degraded'; sources?: PlanItem[]; plan?: PlanDay[]; tools?: ToolCall[] }
+interface Message { role: 'user' | 'assistant'; text: string; image?: string; vision?: 'result' | 'degraded'; sources?: ChatSource[]; plan?: PlanDay[]; tools?: ToolCall[] }
 
 defineProps<{ messages: Message[]; thinking: boolean; quickQuestions: string[] }>()
 defineEmits<{ ask: [q: string] }>()

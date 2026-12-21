@@ -149,7 +149,8 @@ declare module '@/composables/useGuangxiMap3d' {
   export function makeTerrainTexture(options?: { base?: string }): CanvasTexture
   export function makeGlowTexture(inner?: string, outer?: string): CanvasTexture
   export function makeSideMaterial(depth: number, options?: { cBottom?: string; cTop?: string; cEdge?: string }): ShaderMaterial
-  export function normalizeRingWinding<T>(geojson: T): T
+  /** 实际实现（three/geo/geo.ts）要求入参含 features 数组，原地归一后返回同一对象 */
+  export function normalizeRingWinding<T extends { features: unknown[] }>(geojson: T): T
   export function makeInkRippleGroup(options?: { radii?: number[]; color?: string; z?: number }): Group
 }
 
@@ -307,17 +308,19 @@ declare module '@/composables/useChatPanelState' {
 
   /** 工具调用（tool_call 事件） */
   export interface ToolCall { name: string; status: string; summary: string }
-  /** 计划项（plan.days[].items[] / chat sources） */
+  /** 计划项（plan.days[].items[]） */
   export interface PlanItem { attractionId: string; title: string; period: string }
+  /** 知识来源（对应 chat.service ChatSourceItem：仅 attractionId/title，无 period） */
+  export interface ChatSource { attractionId: string; title: string }
   /** 计划日（plan.days[]） */
   export interface PlanDay { day: number; cityId: string; items: PlanItem[] }
-  /** 消息（与 useChatPanelState.js L8-11 JSDoc @typedef 对齐） */
+  /** 消息（与 useChatPanelState.js L8-12 JSDoc @typedef 对齐） */
   export interface ChatMessage {
     role: 'user' | 'assistant'
     text: string
     image?: string
     vision?: 'result' | 'degraded'
-    sources?: PlanItem[]
+    sources?: ChatSource[]
     plan?: PlanDay[]
     tools?: ToolCall[]
     [key: string]: unknown

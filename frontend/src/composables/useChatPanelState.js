@@ -7,8 +7,9 @@ import { analyzeImage } from '@/services/vision.service'
 /**
  * @typedef {{ name: string, status: string, summary: string }} ToolCall
  * @typedef {{ attractionId: string, title: string, period: string }} PlanItem
+ * @typedef {{ attractionId: string, title: string }} ChatSource
  * @typedef {{ day: number, cityId: string, items: PlanItem[] }} PlanDay
- * @typedef {{ role: 'user' | 'assistant', text: string, image?: string, vision?: 'result' | 'degraded', sources?: PlanItem[], plan?: PlanDay[], tools?: ToolCall[] }} ChatMessage
+ * @typedef {{ role: 'user' | 'assistant', text: string, image?: string, vision?: 'result' | 'degraded', sources?: ChatSource[], plan?: PlanDay[], tools?: ToolCall[] }} ChatMessage
  */
 
 export function useChatPanelState() {
