@@ -6,6 +6,8 @@ import com.guijian.guangxi.filter.AuditFilter;
 import com.guijian.guangxi.filter.AuthFilter;
 import com.guijian.guangxi.filter.InputValidationFilter;
 import com.guijian.guangxi.filter.RateLimitFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -18,6 +20,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -29,14 +32,18 @@ import java.util.regex.Pattern;
 @Configuration
 public class WebConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(WebConfig.class);
+
     @Bean
     public FilterRegistrationBean<CorsFilter> corsFilterRegistration(Environment environment) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(bindList(environment, "cors.allowed-origins",
+        // 阶段 9：允许来源可配置（app.cors.allowed-origins ← APP_CORS_ALLOWED_ORIGINS，逗号分隔），默认保持本地 5173
+        configuration.setAllowedOrigins(parseOrigins(
+                environment.getProperty("app.cors.allowed-origins"),
                 List.of("http://localhost:5173")));
-        configuration.setAllowedHeaders(bindList(environment, "cors.allowed-headers",
-                List.of("Content-Type", "X-Session-Token", "X-Request-Id")));
-        configuration.setAllowedMethods(bindList(environment, "cors.allowed-methods",
+        configuration.setAllowedHeaders(bindList(environment, "app.cors.allowed-headers",
+                List.of("Content-Type", "Accept", "X-Session-Token", "X-Demo-Token", "X-Request-Id")));
+        configuration.setAllowedMethods(bindList(environment, "app.cors.allowed-methods",
                 List.of("GET", "POST", "OPTIONS")));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
@@ -72,13 +79,19 @@ public class WebConfig {
                 "auth.token.pattern", "^[A-Za-z0-9_-]{43}$");
         String wwwAuthenticate = environment.getProperty(
                 "auth.www-authenticate", "Session realm=\"guijian\"");
+        String demoToken = environment.getProperty("app.demo.token", "");
+        demoToken = demoToken == null ? "" : demoToken.trim();
+        if (demoToken.isEmpty()) {
+            log.warn("DEMO_TOKEN 未配置（app.demo.token 为空）：X-Demo-Token 鉴权通道已禁用，仅接受 X-Session-Token 会话鉴权");
+        }
 
         AuthFilter filter = new AuthFilter(
                 Pattern.compile(tokenPattern),
                 Set.copyOf(whitelist),
                 wwwAuthenticate,
                 objectMapper,
-                sessionService
+                sessionService,
+                demoToken
         );
         FilterRegistrationBean<AuthFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setName("authFilter");
@@ -122,5 +135,17 @@ public class WebConfig {
         return Binder.get(environment)
                 .bind(key, Bindable.listOf(String.class))
                 .orElse(fallback);
+    }
+
+    /** 解析逗号分隔的来源列表；空值回退默认（保持本地默认仍为 http://localhost:5173）。 */
+    private static List<String> parseOrigins(String raw, List<String> fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        List<String> origins = Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .toList();
+        return origins.isEmpty() ? fallback : origins;
     }
 }

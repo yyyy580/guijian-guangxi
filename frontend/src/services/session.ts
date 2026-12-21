@@ -1,3 +1,5 @@
+import { apiUrl } from "@/config/env";
+
 export interface SessionData {
   sessionId: string;
   sessionToken: string;
@@ -26,7 +28,7 @@ function isSessionData(value: unknown): value is SessionData {
  * 会话底层服务：直接 fetch /api/session，不依赖 http.ts，避免循环依赖。
  */
 export async function createSession(): Promise<SessionData> {
-  const response = await fetch("/api/session", { method: "POST" });
+  const response = await fetch(apiUrl("/api/session"), { method: "POST" });
   if (!response.ok) {
     throw new Error(`创建会话失败: ${response.status}`);
   }

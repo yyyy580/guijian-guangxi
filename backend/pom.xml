@@ -32,6 +32,13 @@
       <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
+
+    <!-- 阶段 9 P0-5：解析仓库根 .env（由 DotenvEnvironmentPostProcessor 在启动时注入 Environment） -->
+    <dependency>
+      <groupId>io.github.cdimascio</groupId>
+      <artifactId>dotenv-java</artifactId>
+      <version>3.3.0</version>
+    </dependency>
   </dependencies>
 
   <build>

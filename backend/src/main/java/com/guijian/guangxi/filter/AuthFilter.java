@@ -11,6 +11,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -18,24 +20,36 @@ import java.util.regex.Pattern;
 
 /**
  * 鉴权 Filter：order=100，白名单仅 /api/session 与 /api/health。
- * token 只写入 auth.token 供限流使用，审计 sessionId 保持 null。
+ *
+ * <p>两条鉴权通道：
+ * <ul>
+ *   <li>演示 Token 通道（阶段 9）：请求头 {@code X-Demo-Token} 与 {@code app.demo.token}（${DEMO_TOKEN}）常量时间比对，
+ *       命中则放行并写入独立限流桶 {@code auth.token=demo}；未配置 DEMO_TOKEN 或值不匹配一律 401，不静默放行。</li>
+ *   <li>会话通道（既有）：{@code X-Session-Token} 匹配 43 位格式并经 SessionService 校验。</li>
+ * </ul>
+ * token 只写入 auth.token 供限流使用，审计 sessionId 保持 null。</p>
  */
 public class AuthFilter implements Filter {
+
+    /** 演示 Token 通道写入 auth.token 的固定限流桶名（与 43 位会话 token 不冲突，不落日志）。 */
+    public static final String DEMO_TOKEN_BUCKET = "demo";
 
     private final Pattern tokenPattern;
     private final Set<String> whitelist;
     private final String wwwAuthenticate;
     private final ObjectMapper objectMapper;
     private final SessionService sessionService;
+    private final String demoToken;
 
     public AuthFilter(Pattern tokenPattern, Set<String> whitelist,
                       String wwwAuthenticate, ObjectMapper objectMapper,
-                      SessionService sessionService) {
+                      SessionService sessionService, String demoToken) {
         this.tokenPattern = tokenPattern;
         this.whitelist = whitelist;
         this.wwwAuthenticate = wwwAuthenticate;
         this.objectMapper = objectMapper;
         this.sessionService = sessionService;
+        this.demoToken = demoToken == null ? "" : demoToken.trim();
     }
 
     @Override
@@ -47,6 +61,18 @@ public class AuthFilter implements Filter {
         String path = httpRequest.getRequestURI();
         if (whitelist.contains(path)) {
             chain.doFilter(request, response);
+            return;
+        }
+
+        String demoHeader = httpRequest.getHeader("X-Demo-Token");
+        if (demoHeader != null) {
+            if (!demoToken.isEmpty() && constantTimeEquals(demoHeader, demoToken)) {
+                httpRequest.setAttribute("auth.token", DEMO_TOKEN_BUCKET);
+                httpRequest.setAttribute("audit.sessionId", null);
+                chain.doFilter(request, response);
+                return;
+            }
+            reject(httpRequest, httpResponse, "AUTH_REQUIRED", "演示 Token 无效或未启用。");
             return;
         }
 
@@ -82,6 +108,10 @@ public class AuthFilter implements Filter {
                 "message", message,
                 "requestId", requestId(request)
         ));
+    }
+
+    private static boolean constantTimeEquals(String a, String b) {
+        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String requestId(HttpServletRequest request) {

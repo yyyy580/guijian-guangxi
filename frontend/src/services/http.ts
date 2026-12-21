@@ -1,3 +1,4 @@
+import { apiUrl, demoToken } from "@/config/env";
 import { clearSession, ensureSession, getSession, getToken } from "./session";
 
 const ERROR_CODE_FALLBACK = "HTTP_ERROR";
@@ -51,7 +52,7 @@ export async function httpRequest<T>(path: string, options: RequestInit = {}): P
 
   let response: Response;
   try {
-    response = await fetch(path, { ...options, headers: buildHeaders(options) });
+    response = await fetch(apiUrl(path), { ...options, headers: buildHeaders(options) });
   } catch (err) {
     notifySessionEvent(NETWORK_ERROR_EVENT, NETWORK_ERROR_MESSAGE);
     throw err;
@@ -63,7 +64,7 @@ export async function httpRequest<T>(path: string, options: RequestInit = {}): P
       throw rebuildFailedError();
     }
     try {
-      response = await fetch(path, { ...options, headers: buildHeaders(options) });
+      response = await fetch(apiUrl(path), { ...options, headers: buildHeaders(options) });
     } catch (err) {
       notifySessionEvent(NETWORK_ERROR_EVENT, NETWORK_ERROR_MESSAGE);
       throw err;
@@ -92,7 +93,7 @@ export async function httpStream(
 
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(apiUrl(path), {
       ...options,
       headers: buildHeaders(options, "text/event-stream"),
     });
@@ -182,6 +183,9 @@ function buildHeaders(options: RequestInit, accept?: string): Headers {
   const token = getToken();
   if (token !== null) {
     headers.set("X-Session-Token", token);
+  }
+  if (demoToken !== "") {
+    headers.set("X-Demo-Token", demoToken);
   }
   if (accept !== undefined) {
     headers.set("Accept", accept);

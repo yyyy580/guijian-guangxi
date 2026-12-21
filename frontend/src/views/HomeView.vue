@@ -40,6 +40,7 @@ import AttractionView from '@/components/AttractionView.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
 import BootOverlay from '@/components/BootOverlay.vue'
 import flags from '@/config/feature.flags'
+import { isDev } from '@/config/env'
 import { useAppStore } from '@/stores/app'
 import type { CityInfo } from '@/stores/app'
 import { welcomeOnce } from '@/composables/useVoice'
@@ -54,7 +55,7 @@ const dataBoot = computed(() => !store.cities.length || !Object.keys(store.attra
 /** 首屏 loading：数据 + 省图场景（store.provinceReady）任一未就绪即显示（两阶段文案） */
 const booting = computed(() => dataBoot.value || (!store.currentCity && !store.provinceReady))
 
-if (import.meta.env.DEV) {
+if (isDev) {
   // 调试入口：无头测试可直接操纵 store 验证视图流转（与 __cityChart 同款约定）
   window.__store = store
 }

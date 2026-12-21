@@ -1,3 +1,4 @@
+import { apiUrl, demoToken } from "@/config/env";
 import { HttpError, notifySessionEvent, parseErrorEnvelope, rebuildSession } from "./http";
 import { clearSession, ensureSession, getSession, getToken } from "./session";
 
@@ -86,11 +87,14 @@ function buildHeaders(): Headers {
   if (token !== null) {
     headers.set("X-Session-Token", token);
   }
+  if (demoToken !== "") {
+    headers.set("X-Demo-Token", demoToken);
+  }
   return headers;
 }
 
 async function send(req: TtsRequest, signal?: AbortSignal): Promise<Response> {
-  return fetch("/api/tts", {
+  return fetch(apiUrl("/api/tts"), {
     method: "POST",
     headers: buildHeaders(),
     body: JSON.stringify(req),
