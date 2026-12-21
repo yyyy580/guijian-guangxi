@@ -46,7 +46,7 @@ import flags from '@/config/feature.flags'
 import { useAppStore } from '@/stores/app'
 import type { CityInfo } from '@/stores/app'
 import { welcomeOnce } from '@/composables/useVoice'
-import { listCities, getAttraction } from '@/services/content.service'
+import { listCities, getAttraction, contentErrorMessage } from '@/services/content.service'
 
 const store = useAppStore()
 const contentError = ref('')
@@ -75,8 +75,7 @@ onMounted(async () => {
     const list = await Promise.all(ids.map((id) => getAttraction(id)))
     store.setAttractions(list)
   } catch (err) {
-    const errMsg = err instanceof Error ? err.message : ''
-    contentError.value = errMsg || '内容加载失败，请刷新重试。'
+    contentError.value = contentErrorMessage(err)
   }
 })
 
