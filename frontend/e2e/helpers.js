@@ -36,7 +36,7 @@ async function createSessionTokens(count) {
   return sessions
 }
 
-export function createSeededTest(sessionCount) {
+export function createSeededTest(sessionCount, contextOptions = {}) {
   let cursor = 0
   return base.extend({
     sessionPool: [async ({}, use) => {
@@ -46,7 +46,7 @@ export function createSeededTest(sessionCount) {
     appContext: async ({ browser, sessionPool }, use) => {
       const session = sessionPool[cursor % sessionPool.length]
       cursor += 1
-      const context = await browser.newContext()
+      const context = await browser.newContext(contextOptions)
       await context.addInitScript((s) => {
         try {
           sessionStorage.setItem('gx_session_id', s.sessionId)
@@ -145,4 +145,79 @@ export async function loseWebGLContext(page, selector) {
     return { ok: true }
   }, selector)
   expect(result.ok, JSON.stringify(result)).toBe(true)
+}
+
+/**
+ * theme-off 截图/断言：网络层把 feature.flags.js 的 inkTheme:true 替换为 false，
+ * 不改磁盘源码（复用 7c-5 / 8-5 口径）；inkTheme=true 无需任何处理。
+ */
+export async function applyThemeRoute(context, theme) {
+  if (theme !== 'off') return
+  await context.route('**/src/config/feature.flags.js*', async (route) => {
+    const response = await route.fetch()
+    const text = await response.text()
+    await route.fulfill({ response, body: text.replace(/inkTheme:\s*true/, 'inkTheme: false') })
+  })
+}
+
+/**
+ * 视觉回归防抖：统计 requestAnimationFrame 的真实推进时间，并提供「冻结」能力。
+ * 3D 渲染循环 / GSAP 入场动画都跑在 rAF 上，无法靠 CSS animations:'disabled' 停止；
+ * 截图前用条件等待（rAF 推进满指定毫秒，覆盖入场动画时长）后冻结 rAF，使画布停在确定帧。
+ */
+export async function addRafTracker(context) {
+  await context.addInitScript(() => {
+    const state = { frames: 0, elapsed: 0, last: 0, frozen: false }
+    window.__gxRafState = state
+    const origRaf = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (cb) => {
+      if (state.frozen) return 0
+      return origRaf((ts) => {
+        if (state.last > 0) state.elapsed += Math.max(0, ts - state.last)
+        state.last = ts
+        state.frames += 1
+        cb(ts)
+      })
+    }
+    window.__gxFreezeRaf = () => new Promise((resolve) => {
+      origRaf(() => {
+        state.frozen = true
+        origRaf(() => resolve(true))
+      })
+    })
+    window.__gxUnfreezeRaf = () => { state.frozen = false }
+  })
+}
+
+/** 条件等待：等待页面的 rAF 动画时钟真实推进至少 ms 毫秒（非固定 sleep） */
+export async function waitRafElapsed(page, ms) {
+  const base = await page.evaluate(() => (window.__gxRafState ? window.__gxRafState.elapsed : 0))
+  await page.waitForFunction(
+    (target) => Boolean(window.__gxRafState) && window.__gxRafState.elapsed >= target,
+    base + ms,
+    { timeout: 30_000 },
+  )
+}
+
+export async function freezeRaf(page) {
+  await page.evaluate(() => window.__gxFreezeRaf())
+}
+
+export async function unfreezeRaf(page) {
+  await page.evaluate(() => window.__gxUnfreezeRaf())
+}
+
+export async function waitForFonts(page) {
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+}
+
+/** 条件等待指定图片资源加载完成（城市背景等 CSS 背景图不阻塞 load 事件） */
+export async function waitImageLoaded(page, url) {
+  await page.evaluate((src) => new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(true)
+    img.onerror = () => resolve(true)
+    img.src = src
+    if (img.complete) resolve(true)
+  }), url)
 }

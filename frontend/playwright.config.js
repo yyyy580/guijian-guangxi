@@ -5,7 +5,13 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
-  expect: { timeout: 15_000 },
+  expect: {
+    timeout: 15_000,
+    // P1-8 视觉回归：2% 像素容忍防止 CI 环境微小渲染波动误报
+    toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
+  },
+  // P1-8：截图基线统一存放在 e2e/__screenshots__/，不附加平台/项目后缀
+  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: 'list',
