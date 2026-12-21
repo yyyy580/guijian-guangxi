@@ -1,0 +1,1 @@
+本项目已完成阶段 0~10 重构：边界见 ARCHITECTURE_BOUNDARIES.md，规则见 .trae/rules/ 与 CONVENTIONS.md，契约唯一来源 api/openapi.yaml。新功能须：①先更新 openapi.yaml → ②经 npm run gen:api 生成 frontend/src/types/api.gen.ts → ③按 views→composables→services 实现 → ④补 E2E 并过 CI 五道门禁。禁止 any/@ts-ignore、禁止组件直连 fetch、禁止 src/three 外深层导入 THREE。P2 见 docs/P2-backlog.md。

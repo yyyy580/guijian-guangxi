@@ -27,3 +27,11 @@
 - 调用方（`views`、`components`、`composables`）禁止手动遍历场景图销毁对象。
 - 调用方禁止直接调用 `renderer.dispose()`、`geometry.dispose()`、`material.dispose()`、`texture.dispose()`。
 - 调用方只允许调用 `MapRenderer.dispose()`，不得在外部保留或复用已销毁的 Three.js 对象。
+
+## 4. 历史违反记录（阶段 7~9）
+
+> 阶段 10 复盘追加（2026-12-21）：仅记录有提交/审计证据的违反，无证据的条目不编造。
+
+- **省图、城市图、大屏统一通过 `createMapRenderer(options)`，禁止三份独立渲染管线**：曾在阶段 4 前被违反，违反方式为审计 P1-1 记录的约 330 行三份重复（`normalizeRingWinding`/`makeProjector`/`polygonToShape`/`splitExtrudeByGroups`/`makeGlowTexture`/`makeFlowTexture`/`buildParticles`/`dispose`/光柱 shader 在 `useGuangxiMap3d.js` 1114 行、`useCityMap3d.js` 671 行、`useGuangxiScreen.js` 669 行 中各写一份，且直接调用 `geometry.dispose()` 等越界销毁）；修复为 `3496b6c` 建 `frontend/src/three/` 公共层（26 文件 +2693/−2485，`index.ts` 7 行只导出 `createMapRenderer` + `MapRenderer`），三场景仅以 `type: 'province' | 'city' | 'screen'` 与策略 `options` 区分，销毁统一 `MapRenderer.dispose()`，规则在 `635d12f` 固化；8-7 拆 `ScreenView`/`CityMap` 壳层（`c3b0b83`/`221801b`）未触碰公共层。
+- **`src/three/` 外部禁止深层导入、只能从 `src/three`（index.ts）导入**：阶段 10 核实 `frontend/src/views|components|stores` 中 `from 'three'` 0 命中；`composables/` 深层导入 `../three/*` 为 GL-04 明文例外，不构成违反。历史上（`0b904ed` 快照）`import * as THREE from 'three'` 仅存在于 3 个 composables，未发现 views/components 直接 import THREE 的违反记录（若有新证据再补记，不臆造）。
+- **`MapRenderer` 唯一公共 API（`index.ts` 只导出工厂与接口）**：`3496b6c` 落地时即满足（`index.ts` 7 行、`MapRenderer` 4 方法 `mount/resize/dispose/on`）；未发现历史违反记录。
