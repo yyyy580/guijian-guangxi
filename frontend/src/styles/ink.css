@@ -27,7 +27,7 @@ body{--bg-deep:var(--ink-bg);--bg-panel:var(--ink-panel);--text-main:var(--ink-t
 html,body{background:var(--ink-bg);color:var(--ink-text)}
 body,#app,#app *{font-family:var(--ink-font-title)}
 #app,#app *{text-shadow:none;box-shadow:none !important}
-#app button,#app [role='button'],#app a{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+:where(#app) button,:where(#app) [role='button'],#app a{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
 
 /* ---------- 3. 滚动条：墨色细条 ---------- */
 ::-webkit-scrollbar{display:block;width:6px;height:6px}
@@ -42,10 +42,22 @@ a{color:var(--ink-blue);text-decoration-color:var(--ink-line);transition:color 1
 a:hover{color:var(--ink-accent)}
 :focus-visible{outline:2px dashed var(--ink-blue);outline-offset:2px}
 
-/* ---------- 5. 统一「墨块」按钮：空心 → 10% 淡墨 → 水波纹 ---------- */
-#app button,#app [role='button']{color:var(--ink-text);border:1px solid var(--ink-line);border-radius:5px 9px 6px 8px / 8px 6px 9px 5px;background-color:rgba(255,255,255,.55);background-image:none;transition:background-color 160ms var(--ink-ease),border-color 160ms var(--ink-ease),color 160ms var(--ink-ease),scale 120ms var(--ink-ease)}
-#app button:hover:not(:disabled),#app [role='button']:hover{border-color:var(--ink-blue);color:var(--ink-text);background-color:rgba(255,255,255,.7);background-image:radial-gradient(120% 120% at 20% 20%,color-mix(in srgb,var(--ink-bamboo) 22%,transparent),transparent 65%),radial-gradient(120% 120% at 80% 80%,color-mix(in srgb,var(--ink-blue) 18%,transparent),transparent 68%)}
-#app button:active:not(:disabled),#app [role='button']:active{scale:.98}
+/* ---------- 5. 统一「墨块」按钮（全局基线）：空心 → 10% 淡墨 → 水波纹 ----------
+   选择器用 :where(#app) 将 #app 的 ID 优先级归零（仅剩 button 元素优先级 0,0,1），
+   组件 scoped 的 .xxx[data-v]（含 html.ink-theme .xxx[data-v]）按正常层叠覆盖本基线。 */
+:where(#app) button,:where(#app) [role='button']{color:var(--ink-text);border:1px solid var(--ink-line);border-radius:5px 9px 6px 8px / 8px 6px 9px 5px;background-color:rgba(255,255,255,.55);background-image:none;transition:background-color 160ms var(--ink-ease),border-color 160ms var(--ink-ease),color 160ms var(--ink-ease),scale 120ms var(--ink-ease)}
+:where(#app) button:hover:not(:disabled),:where(#app) [role='button']:hover{border-color:var(--ink-blue);color:var(--ink-text);background-color:rgba(255,255,255,.7);background-image:radial-gradient(120% 120% at 20% 20%,color-mix(in srgb,var(--ink-bamboo) 22%,transparent),transparent 65%),radial-gradient(120% 120% at 80% 80%,color-mix(in srgb,var(--ink-blue) 18%,transparent),transparent 68%)}
+:where(#app) button:active:not(:disabled),:where(#app) [role='button']:active{scale:.98}
+/* 5b. ink 主题有意覆盖：保留统一「墨块」按钮外观。
+   部分组件 scoped 规则只声明了差异属性（颜色/圆角等），其余依赖统一墨块按钮基线；
+   :where() 降优先级后由 html.ink-theme 前缀显式承接，优先级 (0,2,1)/(0,2,2) 高于组件基线
+   .xxx[data-v]（(0,2,0)/(0,2,1)），低于组件 html.ink-theme .xxx[data-v]（(0,3,1)+），
+   因此组件明示的 ink 覆盖仍优先。 */
+html.ink-theme .p-tips button{color:var(--ink-text);border:1px solid var(--ink-line);border-radius:5px 9px 6px 8px / 8px 6px 9px 5px;background-color:rgba(255,255,255,.55);background-image:none;transition:background-color 160ms var(--ink-ease),border-color 160ms var(--ink-ease),color 160ms var(--ink-ease),scale 120ms var(--ink-ease)}
+html.ink-theme .p-tips button:hover:not(:disabled){border-color:var(--ink-blue);color:var(--ink-text);background-color:rgba(255,255,255,.7);background-image:radial-gradient(120% 120% at 20% 20%,color-mix(in srgb,var(--ink-bamboo) 22%,transparent),transparent 65%),radial-gradient(120% 120% at 80% 80%,color-mix(in srgb,var(--ink-blue) 18%,transparent),transparent 68%)}
+html.ink-theme .fab,html.ink-theme .p-close,html.ink-theme .p-cam,html.ink-theme .p-mic,html.ink-theme .p-send{background-color:rgba(255,255,255,.55);background-image:none;border:1px solid var(--ink-line)}
+html.ink-theme .screen-entry{color:var(--ink-text)}
+html.ink-theme .back-btn,html.ink-theme .back,html.ink-theme .n-btn{border-color:var(--ink-line)}
 .ink-ripple-wave{position:absolute;z-index:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--ink-blue) 24%,transparent) 0%,transparent 68%);animation:ink-ripple 320ms var(--ink-ease) forwards}
 @keyframes ink-ripple{from{opacity:.9;transform:scale(.2)}to{opacity:0;transform:scale(1)}}
 
