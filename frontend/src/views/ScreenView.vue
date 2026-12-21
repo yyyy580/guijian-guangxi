@@ -159,7 +159,14 @@ onUnmounted(() => {
   font-weight: 700;
   letter-spacing: 6px;
   color: #d8f6ff;
-  text-shadow: 0 0 18px rgba(46, 230, 255, 0.8), 0 0 42px rgba(46, 230, 255, 0.4);
+  /* 基线（inkTheme=false）：3D 青绿场景为浅色底，保留青色发光的同时加深色轮廓描边保证可读；
+     inkTheme=true 时 text-shadow 被 ink.css 全域置 none、color 由 html.ink-theme .hd h1 接管，本行不生效 */
+  text-shadow:
+    0 0 2px rgba(7, 19, 31, 0.95),
+    0 1px 3px rgba(7, 19, 31, 0.95),
+    0 2px 8px rgba(7, 19, 31, 0.8),
+    0 0 18px rgba(46, 230, 255, 0.8),
+    0 0 42px rgba(46, 230, 255, 0.4);
 }
 
 .hd-line {

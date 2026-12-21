@@ -271,7 +271,10 @@ onBeforeUnmount(() => {
 
 .city-head p {
   margin-top: 6px;
-  color: var(--text-dim);
+  /* 基线（inkTheme=false）：浅色 3D 城市背景上用深墨蓝字 + 浅色微描边；
+     inkTheme=true 由 html.ink-theme .city-head p 接管 color，text-shadow 被 ink.css 置 none */
+  color: #0b2239;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
   font-size: 14px;
   letter-spacing: 2px;
 }
@@ -286,7 +289,9 @@ onBeforeUnmount(() => {
 .hint {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--text-dim);
+  /* 基线（inkTheme=false）：浅色背景上改深墨蓝字提升对比；inkTheme=true 由 html.ink-theme .hint.ink-panel 接管 color */
+  color: #0b2239;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
   opacity: 0.8;
 }
 
@@ -305,6 +310,11 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-dim);
+  /* 基线（inkTheme=false）：浅色场景上为 --text-dim 叠加深色轮廓描边；inkTheme=true 时 ink.css 将全域 text-shadow 置 none，保持原视觉不变 */
+  text-shadow:
+    0 0 2px rgba(7, 19, 31, 0.9),
+    0 1px 3px rgba(7, 19, 31, 0.9),
+    0 0 8px rgba(7, 19, 31, 0.75);
   letter-spacing: 3px;
   margin-bottom: 2px;
 }
