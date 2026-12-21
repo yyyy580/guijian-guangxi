@@ -1,0 +1,9 @@
+# ADR-005: 2D 降级是 P0 而非 P2
+
+- 状态：已采纳
+- 日期：2026-12-21（阶段 4 实现；7b / 8-3 / 8-6 验证固化）
+- 背景：审计 P0-1 指出 `feature.flags.map2DFallback` 声明为 `true` 但全仓无任何实现，`map3D` 与 `map2DFallback` 为零读取死开关；README、开发计划、技术文档均把「2D SVG 降级」列为创新点与答辩风险预案，属「文档承诺 > 实际能力」。答辩机若无 WebGL（或硬件加速被禁用/上下文丢失），三级漫游主体验全部失效，直接影响用户体验与创新性评分，评审核对代码即为硬伤。
+- 决策：按 P0 在阶段 4 补齐并验证：`84570ca` 新增 `frontend/src/utils/webgl.js`（`isWebGLAvailable` / `markWebGLLost` / `resetWebGLLost` / `useWebGLLost`）与 `Map2D.vue` / `Screen2D.vue`；`MapStageHost.vue`、`CityMap.vue`、`ScreenView.vue` 以 `use2D` 计算（WebGL 探测失败、`map3D=false && map2DFallback=true`、运行时 `webglcontextlost` 任一）在 3D 与 2D 间互斥切换（`map-3d` 与 `map-2d` 同刻仅一个在 DOM），并显示 `fallback-2d-notice`（C-01 文案）；`6e0e7a1`（7b-2）落地 Playwright `smoke.spec.js` 与 `webgl-context-lost.spec.js` 回归；`30110c6`（8-3）新增 `E2E-2D-01` 覆盖首页 contextlost 与 `/screen`（`map-2d=1` / `screen-2d=1` / `.stage=0`）；`6dbb09a`/`a1cc770`（8-6）以 8 张 ubuntu 截图基线与 WCAG 对比度断言锁定视觉等价与可读性。实际实现载体是 `MapStageHost` + `useWebGLLost` 的 `use2D` 分支（仓库不存在名为 `useMapRenderer` 的文件，命名以实际代码为准）。
+- 替代方案：列为 P2 赛后处理或删除开关并改文档——未选：答辩机可能是无 WebGL 环境，直接命中主体验与文档一致性硬伤；仅弹「请换浏览器」提示——未选：无法演示，违背承诺。实现期曾考虑用 ECharts GL 双实现（开发计划早期设想），未选：最终复用现有 d3-geo 与 SVG 自绘 `Map2D`/`Screen2D`，不新增依赖。
+- 后果：正面：无 WebGL 或上下文丢失时自动降级到 2D 且交互可用，31 个 testid 中 `map-2d` / `screen-2d` / `fallback-2d-notice` 均有 E2E 断言；代价与约束：需维护 3D/2D 两套渲染与互斥契约，新增交互要同步两条路径；`feature.flags.map2DFallback` 作为一键兜底开关保留（默认 true）；3D 青绿山水渲染层按既定口径不随 `inkTheme` 回退，其上 HUD 需自带暗底保证双主题可读（7c-5 `abc95fe`、8-5 `62746fd`）。
+- 相关文件：`frontend/src/utils/webgl.js`、`frontend/src/components/Map2D.vue`、`frontend/src/components/Screen2D.vue`、`frontend/src/components/MapStageHost.vue`、`frontend/src/components/CityMap.vue`、`frontend/src/views/ScreenView.vue`、`frontend/src/config/feature.flags.js`、`frontend/e2e/webgl-context-lost.spec.js`、`frontend/e2e/degraded-flows.spec.js`
