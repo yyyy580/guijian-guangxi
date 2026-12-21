@@ -1,3 +1,5 @@
+@import './tokens.css';
+
 /* ===== dev-only 性能面板（useStatsPanel 注入，生产构建不存在） ===== */
 .gx-stats-panel {
   position: fixed;
@@ -7,31 +9,11 @@
   z-index: 3000;
   padding: 3px 12px;
   border-radius: 4px;
-  border: 1px solid var(--ink-line);
+  border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.72);
-  color: var(--ink-text);
-  font: 11px/1.6 var(--ink-font-title);
+  color: var(--text-main);
+  font: 11px/1.6 var(--font-title);
   pointer-events: none;
-}
-
-:root {
-  /* ---------- 宣纸青绿设计令牌（inkTheme 开启时由 ink.css 引用） ---------- */
-  --ink-bg:#f4f0e6; --ink-bg-2:#ede8da; --ink-panel:rgba(255,255,255,.42);
-  --ink-paper:rgba(255,255,255,.32); --ink-text:#2b2b2b; --ink-text-2:#666666;
-  --ink-line:#7f796c; --ink-bamboo:#5c8a6a; --ink-seal:#c34a36; --ink-accent:#c34a36; --ink-ochre:#b98a5a;
-  --ink-blue:#4a7c8e;
-  --ink-font-title:"STKaiti","KaiTi","Kaiti SC","楷体",serif;
-  --ink-ease:cubic-bezier(.22,.61,.36,1);
-
-  --bg-deep: #07131f;
-  --bg-panel: rgba(10, 26, 41, 0.85);
-  --text-main: #e8f1f8;
-  --text-dim: #8fa8bd;
-  --baise-red: #e63946;
-  --nanning-green: #4caf50;
-  --beihai-blue: #3a86ff;
-  --guilin-cyan: #26c6da;
-  --accent: #38bdf8;
 }
 
 * {

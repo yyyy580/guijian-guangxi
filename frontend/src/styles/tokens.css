@@ -1,0 +1,19 @@
+/* ===== 设计令牌（颜色 / 字体 / 动效 / 纹理） =====
+   来源：main.css :root（暗色科技基线）
+   水墨专属令牌已整体迁至 ink.css :root（inkTheme=true 时随 ink.css 动态加载，关闭即未定义）；
+   inkTheme 的语义接管（暗色语义令牌 → 水墨令牌）仍留在 ink.css 的 body 规则中，
+   保证 inkTheme 关闭时回退暗色科技基线。 */
+:root {
+  /* ---------- 暗色科技基线语义令牌 ---------- */
+  --bg-deep: #07131f;
+  --bg-panel: rgba(10, 26, 41, 0.85);
+  --text-main: #e8f1f8;
+  --text-dim: #8fa8bd;
+  --baise-red: #e63946;
+  --nanning-green: #4caf50;
+  --beihai-blue: #3a86ff;
+  --guilin-cyan: #26c6da;
+  --accent: #38bdf8;
+  --line: rgba(125, 211, 252, 0.25);
+  --font-title: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+}
