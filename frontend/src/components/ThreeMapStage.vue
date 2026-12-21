@@ -85,10 +85,10 @@ function onReady(): void {
 .map-stage{position:relative;width:100%;height:100%;background:radial-gradient(ellipse at 50% 30%,#0c2136 0%,var(--bg-deep) 70%);overflow:hidden;isolation:isolate}
 .city-tip{position:fixed;z-index:20;pointer-events:none;padding:6px 14px;border-radius:8px;border:1px solid rgba(125,211,252,.4);background:rgba(7,19,31,.88);color:#e8f1f8;font-size:13px;letter-spacing:2px;backdrop-filter:blur(4px)}
 .city-tip.four{border-color:rgba(46,230,255,.75);color:#9feaff;box-shadow:0 0 14px rgba(46,230,255,.35)}
-.stage-hud{position:absolute;top:28px;left:36px;pointer-events:none;user-select:none}
-.stage-title{font-size:34px;font-weight:700;letter-spacing:6px}
+.stage-hud{position:absolute;top:28px;left:36px;z-index:5;padding:10px;border:1px solid rgba(125,211,252,.25);border-radius:4px;background:rgba(7,19,31,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);pointer-events:none;user-select:none}
+.stage-title{font-size:34px;font-weight:700;letter-spacing:6px;color:var(--text-main)}
 .stage-title .accent{background:linear-gradient(120deg,var(--accent),#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-.stage-sub{margin-top:8px;font-size:13px;color:var(--text-dim);letter-spacing:1px}
+.stage-sub{margin-top:8px;font-size:13px;color:var(--text-main);letter-spacing:1px}
 .legend-bar{position:absolute;left:36px;bottom:30px;z-index:5;display:flex;align-items:center;gap:10px}
 .legend-item{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid rgba(125,211,252,.16);background:rgba(7,19,31,.55);color:var(--text-dim);font-size:13px;cursor:pointer;transition:all .25s ease}
 .legend-item:hover{border-color:rgba(125,211,252,.5);background:rgba(12,33,54,.82);transform:translateY(-2px)}
@@ -96,12 +96,12 @@ function onReady(): void {
 .legend-name{color:#e8f1f8;letter-spacing:2px}
 .legend-slogan{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:12px;color:var(--text-dim);transition:all .3s ease}
 .legend-item:hover .legend-slogan{max-width:200px;opacity:1}
-.top-right{position:absolute;top:34px;right:36px;z-index:5;display:flex;align-items:center;gap:14px}
+.top-right{position:absolute;top:34px;right:36px;z-index:5;display:flex;align-items:center;gap:14px;padding:6px 12px;border:1px solid rgba(125,211,252,.25);border-radius:999px;background:rgba(7,19,31,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .screen-entry{display:flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;border:1px solid rgba(46,230,255,.4);background:rgba(7,19,31,.55);color:#9feaff;font-size:13px;letter-spacing:2px;cursor:pointer;transition:all .25s ease}
 .screen-entry .ico{font-size:14px;line-height:1}
 .screen-entry:hover{border-color:rgba(46,230,255,.85);background:rgba(12,33,54,.85);box-shadow:0 0 14px rgba(46,230,255,.35);transform:translateY(-2px)}
-.stat-badge{display:flex;align-items:center;gap:12px;font-size:12.5px;letter-spacing:2px;color:rgba(232,241,248,.55);pointer-events:none;user-select:none}
-.stat-badge b{color:var(--accent);font-weight:600;font-size:15px;margin-right:2px}
+.stat-badge{display:flex;align-items:center;gap:12px;font-size:12.5px;letter-spacing:2px;color:rgba(232,241,248,.95);pointer-events:none;user-select:none}
+.stat-badge b{color:#7dd3fc;font-weight:600;font-size:15px;margin-right:2px}
 .stat-badge i{width:3px;height:3px;border-radius:50%;background:rgba(125,211,252,.45)}
 /* ---------- inkTheme 水墨风覆盖（原 ink.css §8.7/§8.8，6g-5c 迁入 scoped） ---------- */
 html.ink-theme .map-stage{background:var(--ink-bg)}
