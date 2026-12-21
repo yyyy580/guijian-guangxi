@@ -1,0 +1,2 @@
+# 阶段 9：Shell 脚本在 Windows 检出时也保持 LF，避免 bash 解析 CRLF 失败
+*.sh text eol=lf
