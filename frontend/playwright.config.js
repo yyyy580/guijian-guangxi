@@ -36,6 +36,12 @@ export default defineConfig({
       env: {
         LLM_PROVIDER: 'stub',
         TTS_PROVIDER: 'stub',
+        // 仅 E2E 的 stub 后端放宽限流：18 条用例 + repeat-each=3 压测时单 IP 请求/会话数会超过生产默认阈值（120/60s、10/60s）。
+        // 生产默认配置与 backend job 的 6 个契约脚本（独立后端进程、默认 env）不受影响；E2E-RATELIMIT-01 使用 route mock 验证 429 文案。
+        RATE_LIMIT_PER_IP: '1200',
+        RATE_LIMIT_PER_IP_SESSION: '120',
+        RATE_LIMIT_PER_TOKEN_CONTENT: '300',
+        RATE_LIMIT_PER_TOKEN_AI: '100',
       },
     },
     {

@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { sendChat } from '@/services/chat.service'
 import { sendPlan } from '@/services/plan.service'
@@ -59,7 +59,9 @@ export function useChatPanelState() {
 
   function plan(text) {
     /** @type {ChatMessage} */
-    const bubble = { role: 'assistant', text: '', plan: [] }
+    // 响应式：SSE 可能分片到达；若在首个 delta 触发渲染后仍直接改原始对象，
+    // 后续 plan/text 更新不会触发重渲染（CI E2E-PLAN-01 plan-card=0 偶发根因）
+    const bubble = reactive({ role: 'assistant', text: '', plan: [] })
     messages.value.push(bubble)
     controller = new AbortController()
     streaming.value = true
@@ -76,7 +78,8 @@ export function useChatPanelState() {
 
   function reply() {
     /** @type {ChatMessage} */
-    const bubble = { role: 'assistant', text: '', sources: [], tools: [] }
+    // 同上：回包可能分片到达，sources/text/tools 后续更新必须走响应式代理
+    const bubble = reactive({ role: 'assistant', text: '', sources: [], tools: [] })
     messages.value.push(bubble)
     controller = new AbortController()
     streaming.value = true
