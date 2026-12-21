@@ -10,7 +10,9 @@
   padding: 3px 12px;
   border-radius: 4px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
+  /* 方案 A（基线令牌化）：inkTheme=false 为暗色面板 rgba(10,26,41,.85) + 浅色字（与 HUD 同口径）；
+     inkTheme=true 经 ink.css body 语义接管为宣纸面板 var(--ink-panel) + 深墨字，双主题均可读 */
+  background: var(--bg-panel);
   color: var(--text-main);
   font: 11px/1.6 var(--font-title);
   pointer-events: none;
