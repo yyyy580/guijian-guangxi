@@ -1,5 +1,5 @@
-# 阶段 8 P0-2：五道门禁固化
-# 五道门禁：typecheck / build / e2e（frontend job） + mvn test / 6 个契约脚本（backend job）
+# 阶段 8 P0-2：五道门禁固化；P1-6 增补 frontend job 声明一致性检查（typecheck 之后、build 之前）
+# 五道门禁：typecheck / 声明一致性 / build / e2e（frontend job） + mvn test / 6 个契约脚本（backend job）
 # 两个 job 并行：前端门禁与后端门禁互不依赖，并行缩短反馈时间。
 name: CI
 
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   frontend:
-    name: frontend（typecheck / build / e2e）
+    name: frontend（typecheck / 声明一致性 / build / e2e）
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -48,6 +48,14 @@ jobs:
       - name: 类型检查（typecheck）
         working-directory: frontend
         run: npm run typecheck
+
+      - name: 声明一致性脚本自测（node --test）
+        working-directory: frontend
+        run: npm run test:scripts
+
+      - name: JS 模块类型声明一致性（declare module ↔ .js 导出，P1-6）
+        working-directory: frontend
+        run: npm run check:js-declarations
 
       - name: 构建（build）
         working-directory: frontend

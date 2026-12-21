@@ -176,10 +176,13 @@ grep -rn 'fetch(' frontend/src/ | grep -v -e 'services/http.ts' -e 'services/ses
 | `src/config/feature.flags.js`（default 导出） | `declare module '@/config/feature.flags'` | `FeatureFlags`（含 `riverFlow: RiverFlowConfig` 及全部 11 个字段）、`default flags` |
 | `src/stores/app.js` | `declare module '@/stores/app'` | `CityInfo`、`AttractionInfo`、`AppStore`、`useAppStore`（state 5 项、getter `cityAttractions`、action 7 项） |
 
+> 截至 8-9，`js-modules.types.ts` 实际共 **12** 个 `declare module` 块（上表为 7a 首批 3 个核心模块；另 9 个 composables 声明块：`useGuangxiMap3d`、`useCityMap3d`、`useGuangxiScreen`、`useAttractionState`、`useTts`、`useStt`、`useVoice`、`useChatPanelState`、`useNarratorState`），全部纳入下方机械化校验。
+
 约束：
-- 三个 `declare module` 块互相独立、不互相 `import`（模块块内仅可 `import type`）；未知字段用 `[key: string]: unknown` 兜底，禁止 `any`。
+- 各 `declare module` 块互相独立、不互相 `import`（模块块内仅可 `import type`）；未知字段用 `[key: string]: unknown` 兜底，禁止 `any`。
 - 声明必须与 `.js` 的真实导出逐字对齐，禁止漏导出；`.js` 增删导出时同步更新本文件，否则调用方会出现「属性不存在」错误。
-- 本轮不修改 `.js` 业务实现、不改 `tsconfig.json`；后续如需将上述模块迁移为 `.ts`，同步删除对应声明块。
+- **机械化校验（8-9 落地，P1-6）**：`frontend/scripts/check-js-module-declarations.mjs`（`npm run check:js-declarations`；CI frontend job 独立 step，位于 typecheck 之后、build 之前）解析本文件全部 `declare module` 块的运行时导出名，与对应 `.js` 实际导出（含 `export { ... } from`、导入绑定 re-export 与 `export *` 递归源校验）逐名比对；缺失 / 多余 / 声明目标不存在（含已迁移 `.ts`）/ 重导出源失效均输出可定位差异并 exit 1。脚本自测 `npm run test:scripts`（`node --test`，5 用例：一致 exit 0、缺失+多余 exit 1、目标已迁移 `.ts` exit 1、re-export 源失效 exit 1、真实仓库 12/12 exit 0）。脚本只保证导出名一致，字段/签名级类型一致性仍靠人工评审与 `vue-tsc`；`.js` → `.ts` 迁移列为 P2-7 长期项，迁移后须同步删除对应声明块（残留声明块会被脚本报错）。
+- 7a 当时未修改 `.js` 业务实现、未改 `tsconfig.json`；后续如需将上述模块迁移为 `.ts`，同步删除对应声明块。
 
 ## 七、inkTheme 门控约定（阶段 7c 固化）
 

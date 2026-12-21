@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/types/api.gen.ts",
     "typecheck": "vue-tsc --noEmit",
+    "check:js-declarations": "node scripts/check-js-module-declarations.mjs",
+    "test:scripts": "node --test scripts/check-js-module-declarations.test.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
