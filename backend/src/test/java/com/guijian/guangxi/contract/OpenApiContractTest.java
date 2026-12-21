@@ -1,24 +1,33 @@
 package com.guijian.guangxi.contract;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * 契约测试骨架：只校验 api/openapi.yaml 的结构与门禁，不包含业务实现。
- * 最后一个用例按当前阶段刻意失败，用于证明测试不是空跑；阶段 3 实现 Controller 后改为真实 CT-10 断言。
+ * 契约测试：校验 api/openapi.yaml 的结构与门禁，并将 Controller 实际路由与 spec 逐条对齐（CT-10）。
  */
 class OpenApiContractTest {
 
@@ -104,9 +113,105 @@ class OpenApiContractTest {
                 "v1.2 要求 /api/session 声明 500 ErrorEnvelope");
     }
 
+    /**
+     * CT-10 路由/契约对齐：
+     * 1) 反射扫描生效的 Controller（仅 com.guijian.guangxi.controller 包，legacy 已被组件扫描排除），
+     *    经 AnnotatedElementUtils 合并类级与方法级 @RequestMapping 得到实际 (HTTP method, path) 集合；
+     * 2) 解析 openapi.yaml 的 paths 得到 spec 声明的 (method, path) 集合；
+     * 3) 路径参数统一归一化为 {}（{attractionId} 与 {name} 等价）后双向比对；
+     * 4) 失败信息同时列出「缺失的 spec 端点」与「多余的 Controller 映射」，便于定位差异。
+     */
     @Test
-    void controllersMustMatchSpec() {
-        fail("阶段 3 前 Controller 尚未迁移到 11 条契约；按 CT-10 此测试应失败，用于证明契约测试不是空跑");
+    void controllersMustMatchSpec() throws Exception {
+        Set<String> specOps = specOperations(loadSpec());
+        Set<String> controllerOps = controllerOperations();
+        assertFalse(specOps.isEmpty(), "CT-10 spec 端点集合为空，无法校验路由对齐");
+
+        Set<String> missing = new TreeSet<>(specOps);
+        missing.removeAll(controllerOps);
+        Set<String> extra = new TreeSet<>(controllerOps);
+        extra.removeAll(specOps);
+
+        String message = "CT-10 路由/契约不一致：缺失的 spec 端点=" + missing
+                + "；多余的 Controller 映射=" + extra
+                + "（spec=" + specOps.size() + "，controller=" + controllerOps.size() + "）";
+        assertTrue(missing.isEmpty() && extra.isEmpty(), message);
+    }
+
+    private static Set<String> specOperations(Map<String, Object> root) {
+        Set<String> result = new TreeSet<>();
+        for (Map.Entry<String, Map<String, Object>> path : operations(root).entrySet()) {
+            for (String method : path.getValue().keySet()) {
+                if (METHODS.contains(method)) {
+                    result.add(method.toUpperCase(Locale.ROOT) + " " + normalizePath(path.getKey()));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static Set<String> controllerOperations() throws Exception {
+        Set<String> result = new TreeSet<>();
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+        for (BeanDefinition candidate : scanner.findCandidateComponents("com.guijian.guangxi.controller")) {
+            Class<?> type = Class.forName(candidate.getBeanClassName());
+            RequestMapping typeMapping = AnnotatedElementUtils.findMergedAnnotation(type, RequestMapping.class);
+            String[] basePaths = typeMapping == null ? new String[]{""} : declaredPaths(typeMapping);
+            for (Method method : type.getDeclaredMethods()) {
+                RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
+                if (mapping == null) {
+                    continue;
+                }
+                String[] methodPaths = declaredPaths(mapping);
+                RequestMethod[] httpMethods = mapping.method();
+                if (httpMethods.length == 0) {
+                    httpMethods = RequestMethod.values();
+                }
+                for (String base : basePaths) {
+                    for (String sub : methodPaths) {
+                        String path = normalizePath(joinPath(base, sub));
+                        for (RequestMethod httpMethod : httpMethods) {
+                            result.add(httpMethod.name() + " " + path);
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    private static String[] declaredPaths(RequestMapping mapping) {
+        String[] paths = mapping.path().length > 0 ? mapping.path() : mapping.value();
+        return paths.length > 0 ? paths : new String[]{""};
+    }
+
+    private static String joinPath(String base, String sub) {
+        String left = base == null ? "" : base.trim();
+        String right = sub == null ? "" : sub.trim();
+        if (left.isEmpty()) {
+            return right.isEmpty() ? "/" : right;
+        }
+        if (right.isEmpty()) {
+            return left;
+        }
+        String normalizedLeft = left.endsWith("/") ? left.substring(0, left.length() - 1) : left;
+        String normalizedRight = right.startsWith("/") ? right.substring(1) : right;
+        return normalizedLeft + "/" + normalizedRight;
+    }
+
+    /** 路径归一化：补齐前导 /、合并重复 /、去除尾 /，并把路径参数 {name} / {id:regex} 统一成 {}。 */
+    private static String normalizePath(String raw) {
+        String path = raw == null || raw.isBlank() ? "/" : raw.trim();
+        path = path.replaceAll("/{2,}", "/");
+        if (!path.startsWith("/")) {
+            path = "/" + path;
+        }
+        path = path.replaceAll("\\{[^/}]+}", "{}");
+        if (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        return path;
     }
 
     private static void assertSse(Map<String, Object> paths, String path, Set<String> expected) {
