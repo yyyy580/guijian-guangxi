@@ -1,4 +1,4 @@
-package com.guijian.guangxi.session;
+package com.guijian.guangxi.legacy.session;
 
 import com.guijian.guangxi.adapter.ChatMessage;
 import org.springframework.stereotype.Service;

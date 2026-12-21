@@ -1,4 +1,4 @@
-package com.guijian.guangxi.adapter.zhipu;
+package com.guijian.guangxi.legacy.adapter.zhipu;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -1,4 +1,4 @@
-package com.guijian.guangxi.controller;
+package com.guijian.guangxi.legacy.controller;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

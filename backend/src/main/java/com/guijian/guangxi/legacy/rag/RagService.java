@@ -1,4 +1,6 @@
-package com.guijian.guangxi.rag;
+package com.guijian.guangxi.legacy.rag;
+
+import com.guijian.guangxi.rag.KnowledgeChunk;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

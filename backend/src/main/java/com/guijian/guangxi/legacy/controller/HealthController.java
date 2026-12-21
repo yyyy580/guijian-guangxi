@@ -1,4 +1,4 @@
-package com.guijian.guangxi.controller;
+package com.guijian.guangxi.legacy.controller;
 
 import java.time.Instant;
 import java.util.Map;

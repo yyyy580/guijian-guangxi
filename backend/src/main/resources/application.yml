@@ -15,8 +15,10 @@ app:
     base-url: ${LLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
     api-key: ${LLM_API_KEY:}
     model: ${LLM_MODEL:glm-4-flash}                  # 文本对话/流式（免费档）
+    fallback-model: ${LLM_FALLBACK_MODEL:glm-4-air}     # T2 降级模型（DA-08）
     vision-model: ${LLM_VISION_MODEL:glm-4v-flash}   # 多模态识景（免费档）
     embedding-model: ${LLM_EMBEDDING_MODEL:embedding-3}  # RAG 向量
+    max-tokens: 512                                  # 单次输出上限（backend.md §3 显式设置；纯配置默认值，不新增环境变量）
   tts:
     # 默认跟随 LLM_PROVIDER：配好智谱 Key 重启即得真 TTS，无需额外环境变量；可用 TTS_PROVIDER 单独覆盖
     provider: ${TTS_PROVIDER:${LLM_PROVIDER:stub}}
@@ -24,6 +26,42 @@ app:
     api-key: ${TTS_API_KEY:${LLM_API_KEY:}}   # 与大模型共用 Key，避免重复配置
     model: ${TTS_MODEL:glm-tts}
     voice: ${TTS_VOICE:tongtong}              # 彤彤（默认音色）
+
+audit:
+  log:
+    path: logs/audit.jsonl
+    retention-days: 7
+
+auth:
+  token:
+    pattern: "^[A-Za-z0-9_-]{43}$"
+  whitelist:
+    - /api/session
+    - /api/health
+  www-authenticate: 'Session realm="guijian"'
+
+rate-limit:
+  window-seconds: 60
+  per-token-content: 30
+  per-token-ai: 10
+  per-ip: 120
+  per-ip-session: 10
+
+input-validation:
+  body-limit-text-bytes: 16384
+  body-limit-vision-bytes: 8388608
+
+cors:
+  allowed-origins:
+    - http://localhost:5173
+  allowed-headers:
+    - Content-Type
+    - X-Session-Token
+    - X-Request-Id
+  allowed-methods:
+    - GET
+    - POST
+    - OPTIONS
 
 logging:
   level:

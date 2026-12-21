@@ -1,14 +1,14 @@
-package com.guijian.guangxi.controller;
+package com.guijian.guangxi.legacy.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.guijian.guangxi.adapter.ChatMessage;
 import com.guijian.guangxi.adapter.LlmAdapter;
 import com.guijian.guangxi.adapter.TtsAdapter;
-import com.guijian.guangxi.plan.TravelPlanAgent;
+import com.guijian.guangxi.legacy.plan.TravelPlanAgent;
 import com.guijian.guangxi.rag.KnowledgeChunk;
-import com.guijian.guangxi.rag.RagService;
-import com.guijian.guangxi.session.ChatSessionService;
-import com.guijian.guangxi.tools.ToolRegistry;
+import com.guijian.guangxi.legacy.rag.RagService;
+import com.guijian.guangxi.legacy.session.ChatSessionService;
+import com.guijian.guangxi.legacy.tools.ToolRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;

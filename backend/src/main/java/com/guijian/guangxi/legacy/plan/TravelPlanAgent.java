@@ -1,10 +1,10 @@
-package com.guijian.guangxi.plan;
+package com.guijian.guangxi.legacy.plan;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.guijian.guangxi.adapter.ChatMessage;
 import com.guijian.guangxi.adapter.LlmAdapter;
-import com.guijian.guangxi.rag.RagService;
+import com.guijian.guangxi.legacy.rag.RagService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,4 +1,4 @@
-package com.guijian.guangxi.adapter.stub;
+package com.guijian.guangxi.legacy.adapter.stub;
 
 import com.guijian.guangxi.adapter.TtsAdapter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

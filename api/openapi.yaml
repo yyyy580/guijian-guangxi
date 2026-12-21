@@ -1,0 +1,710 @@
+openapi: 3.0.3
+info:
+  title: 桂见广西 API
+  version: "1.1.0"
+  description: |
+    基于 ARCHITECTURE_BOUNDARIES.md v1.4 冻结版反推。健康检查统一为 /api/health；
+    鉴权头为 X-Session-Token；/api/chat 字段为 question；错误码为 CT-04 的 12 码封闭集合；
+    SSE 事件为 CT-05 的 8 种封闭集合。所有字段来源见 description。
+servers:
+  - url: "/"
+tags:
+  - name: session
+    description: "会话生命周期 [来源: MUST-11]"
+  - name: health
+    description: "健康检查 [来源: BE-13]"
+  - name: content
+    description: "内容只读 API [来源: MUST-12]"
+  - name: ai
+    description: "AI 流式与多模态端点 [来源: MUST-04, MUST-05, MUST-06, MUST-07]"
+paths:
+  /api/session:
+    post:
+      tags: [session]
+      summary: "创建会话 [来源: MUST-11, BE-02]"
+      operationId: createSession
+      security: []
+      responses:
+        '200':
+          description: "会话创建成功 [来源: MUST-11, BE-02]"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 10
+        window: 60s
+        description: "[来源: BE-05] POST /api/session 每 IP 10 次/60 秒"
+  /api/health:
+    get:
+      tags: [health]
+      summary: "健康检查 [来源: BE-13, BE-02]"
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: "健康检查 200；依赖 DOWN 时 status=DEGRADED，HTTP 仍为 200 [来源: BE-13]"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 120
+        window: 60s
+        description: "[来源: BE-05] GET /api/health 每 IP 120 次/60 秒"
+  /api/cities:
+    get:
+      tags: [content]
+      summary: "城市列表 [来源: MUST-12, CT-02]"
+      operationId: listCities
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: "城市列表 [来源: MUST-12]"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContentObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 30
+        window: 60s
+        description: "[来源: BE-05] 每 token 30 次/60 秒；每 IP 120 次/60 秒"
+  /api/foods:
+    get:
+      tags: [content]
+      summary: "美食列表 [来源: MUST-12, CT-02]"
+      operationId: listFoods
+      security:
+        - SessionToken: []
+      responses:
+        '200':
+          description: "美食列表 [来源: MUST-12]"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContentObject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 30
+        window: 60s
+        description: "[来源: BE-05] 每 token 30 次/60 秒；每 IP 120 次/60 秒"
+  /api/attractions/{attractionId}:
+    get:
+      tags: [content]
+      summary: "景点详情 [来源: MUST-12, CT-02]"
+      operationId: getAttraction
+      security:
+        - SessionToken: []
+      parameters:
+        - in: path
+          name: attractionId
+          required: true
+          description: "[来源: 输入校验表 L329] 景点 ID；必须存在于 content/attractions/"
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 40
+            pattern: '^[a-z0-9-]{3,40}$'
+      responses:
+        '200':
+          description: "景点详情 [来源: MUST-12]"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentObject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 30
+        window: 60s
+        description: "[来源: BE-05] 每 token 30 次/60 秒；每 IP 120 次/60 秒"
+  /api/geojson/{name}:
+    get:
+      tags: [content]
+      summary: "GeoJSON 内容 [来源: MUST-12, CT-02]"
+      operationId: getGeoJson
+      security:
+        - SessionToken: []
+      parameters:
+        - in: path
+          name: name
+          required: true
+          description: "[安全约束] 路径参数直接参与文件路径拼接，正则阻断路径穿越；仅允许小写字母开头、小写字母/数字/连字符 [来源: BE-07]"
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 32
+            pattern: '^[a-z][a-z0-9-]{1,31}$'
+      responses:
+        '200':
+          description: "GeoJSON FeatureCollection 响应 [来源: MUST-12, RFC 7946]；结构见 components.schemas.GeoJsonObject"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeoJsonObject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 30
+        window: 60s
+        description: "[来源: BE-05] 每 token 30 次/60 秒；每 IP 120 次/60 秒"
+  /api/chat:
+    post:
+      tags: [ai]
+      summary: "SSE 流式问答 [来源: MUST-04, CT-02]"
+      operationId: chatStream
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  description: "[来源: 输入校验表 L328] 去首尾空白后 1-500 个 Unicode 码点"
+                attractionId:
+                  type: string
+                  minLength: 3
+                  maxLength: 40
+                  pattern: '^[a-z0-9-]{3,40}$'
+                  description: "[来源: 输入校验表 L329] 可选；必须存在于 content/attractions/"
+              additionalProperties: false
+              description: "[来源: BE-03, BE-07] 禁止包含 sessionId；会话标识仅由 X-Session-Token 头传递"
+      responses:
+        '200':
+          description: "SSE 流；事件子集见 CT-05；流前错误返回 HTTP JSON，流后错误发送单个 event: error 后立即 close [来源: BE-14, CT-05]"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: "event ∈ {sources, tool_call, delta, degraded, done, error}；流后错误 data 为 {code, message, requestId, stage} [来源: CT-05, BE-14]"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-sse-events:
+        - sources
+        - tool_call
+        - delta
+        - degraded
+        - done
+        - error
+      x-rate-limit:
+        requests: 10
+        window: 60s
+        description: "[来源: BE-05] AI 端点每 token 10 次/60 秒；每 IP 120 次/60 秒"
+  /api/narrate:
+    post:
+      tags: [ai]
+      summary: "SSE 流式 AI 讲解 [来源: MUST-05, CT-02]"
+      operationId: narrateStream
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attractionId]
+              properties:
+                attractionId:
+                  type: string
+                  minLength: 3
+                  maxLength: 40
+                  pattern: '^[a-z0-9-]{3,40}$'
+                  description: "[来源: 输入校验表 L330] 必填；必须存在于 content/attractions/"
+              additionalProperties: false
+              description: "[来源: BE-03, BE-07] 禁止包含 sessionId；会话标识仅由 X-Session-Token 头传递"
+      responses:
+        '200':
+          description: "SSE 流；事件子集见 CT-05；流前错误返回 HTTP JSON，流后错误发送单个 event: error 后立即 close [来源: BE-14, CT-05]"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: "event ∈ {sentence, delta, degraded, done, error}；流后错误 data 为 {code, message, requestId, stage} [来源: CT-05, BE-14]"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-sse-events:
+        - sentence
+        - delta
+        - degraded
+        - done
+        - error
+      x-rate-limit:
+        requests: 10
+        window: 60s
+        description: "[来源: BE-05] AI 端点每 token 10 次/60 秒；每 IP 120 次/60 秒"
+  /api/plan:
+    post:
+      tags: [ai]
+      summary: "SSE 流式路线规划 [来源: MUST-06, CT-02]"
+      operationId: planStream
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                days:
+                  type: integer
+                  minimum: 1
+                  maximum: 7
+                  description: "[来源: 输入校验表 L331] 整数 1-7"
+                budget:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000
+                  description: "[来源: 输入校验表 L332] 整数 0-100000；可省略"
+                tags:
+                  type: array
+                  minItems: 0
+                  maxItems: 4
+                  items:
+                    type: string
+                    maxLength: 2
+                    enum: [山水, 红色, 海滨, 美食]
+                  description: "[来源: 输入校验表 L333] 0-4 项；不得重复"
+              additionalProperties: false
+              description: "[来源: BE-03, BE-07] 禁止包含 sessionId；会话标识仅由 X-Session-Token 头传递"
+      responses:
+        '200':
+          description: "SSE 流；事件子集见 CT-05；流前错误返回 HTTP JSON，流后错误发送单个 event: error 后立即 close [来源: BE-14, CT-05]"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: "event ∈ {plan, delta, degraded, done, error}；流后错误 data 为 {code, message, requestId, stage} [来源: CT-05, BE-14]"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-sse-events:
+        - plan
+        - delta
+        - degraded
+        - done
+        - error
+      x-rate-limit:
+        requests: 10
+        window: 60s
+        description: "[来源: BE-05] AI 端点每 token 10 次/60 秒；每 IP 120 次/60 秒"
+  /api/vision:
+    post:
+      tags: [ai]
+      summary: "多模态识景 [来源: MUST-07, CT-02]"
+      operationId: analyzeImage
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisionRequest'
+      responses:
+        '200':
+          description: "识景结果；VISION_UNAVAILABLE 时返回 DegradedEnvelope [来源: EXT-02, CT-04]"
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/VisionResult'
+                  - $ref: '#/components/schemas/DegradedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 10
+        window: 60s
+        description: "[来源: BE-05] AI 端点每 token 10 次/60 秒；每 IP 120 次/60 秒"
+  /api/tts:
+    post:
+      tags: [ai]
+      summary: "语音合成 [来源: EXT-04, CT-02]"
+      operationId: synthesizeSpeech
+      security:
+        - SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: "[来源: 输入校验表 L336] 1-2000 个 Unicode 码点"
+              additionalProperties: false
+              description: "[来源: BE-03, BE-07] 禁止包含 sessionId；会话标识仅由 X-Session-Token 头传递"
+      responses:
+        '200':
+          description: "音频流；TTS_UNAVAILABLE 时返回 DegradedEnvelope [来源: 5.2, CT-04]"
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+                description: "[来源: 5.2] audio/wav 音频流"
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DegradedEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-rate-limit:
+        requests: 10
+        window: 60s
+        description: "[来源: BE-05] AI 端点每 token 10 次/60 秒；每 IP 120 次/60 秒"
+components:
+  securitySchemes:
+    SessionToken:
+      type: apiKey
+      in: header
+      name: X-Session-Token
+      description: "[来源: BE-03] 会话 token；正则 ^[A-Za-z0-9_-]{43}$；仅允许请求头，不得出现在 query、cookie、body"
+  schemas:
+    SessionResponse:
+      type: object
+      required: [sessionId, sessionToken, expiresAt]
+      properties:
+        sessionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: "[来源: BE-03, BE-12] 会话 id，UUID 或等长字符串；maxLength 128"
+        sessionToken:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: "[来源: BE-03] 43 字符会话 token"
+        expiresAt:
+          type: string
+          format: date-time
+          maxLength: 32
+          description: "[来源: BE-12] ISO 8601 格式时间戳；maxLength 32"
+      additionalProperties: false
+      description: "[来源: MUST-11] 会话创建响应"
+    HealthResponse:
+      type: object
+      required: [status, dependencies, time]
+      properties:
+        status:
+          type: string
+          maxLength: 8
+          enum: [UP, DEGRADED]
+          description: "[来源: BE-13] UP 或 DEGRADED；依赖 DOWN 时仍为 HTTP 200"
+        dependencies:
+          type: object
+          required: [llm, tts, content]
+          additionalProperties: false
+          properties:
+            llm:
+              type: string
+              maxLength: 4
+              enum: [UP, DOWN]
+              description: "[来源: BE-13] LLM 依赖状态"
+            tts:
+              type: string
+              maxLength: 4
+              enum: [UP, DOWN]
+              description: "[来源: BE-13] TTS 依赖状态"
+            content:
+              type: string
+              maxLength: 4
+              enum: [UP, DOWN]
+              description: "[来源: BE-13] content 依赖状态；DOWN 时 status=DEGRADED，HTTP 200"
+          description: "[来源: BE-13] 三个依赖的 UP/DOWN 状态"
+        time:
+          type: string
+          format: date-time
+          maxLength: 32
+          description: "[来源: BE-13] ISO 8601 格式时间戳；maxLength 32"
+      additionalProperties: false
+      description: "[来源: BE-13] 健康检查响应"
+    ErrorEnvelope:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          enum:
+            - AUTH_REQUIRED
+            - SESSION_EXPIRED
+            - RATE_LIMITED
+            - INVALID_ARGUMENT
+            - UNKNOWN_ATTRACTION
+            - PAYLOAD_TOO_LARGE
+            - UNSUPPORTED_MEDIA_TYPE
+            - CONTENT_NOT_FOUND
+            - LLM_UNAVAILABLE
+            - VISION_UNAVAILABLE
+            - TTS_UNAVAILABLE
+            - INTERNAL_ERROR
+          description: "[来源: CT-04, 5.3] 12 码封闭集合"
+        message:
+          type: string
+          maxLength: 200
+          description: "[来源: CT-04, 5.3] 错误消息；逐字使用 5.3 表"
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "[来源: BE-11] 请求追踪 id，UUID + 前缀余量；maxLength 64"
+        details:
+          type: object
+          additionalProperties: true
+          description: "[来源: 5.3] 可选详情"
+      additionalProperties: false
+      description: "[来源: CT-04, 5.3] 4xx/5xx 错误响应"
+    DegradedEnvelope:
+      type: object
+      required: [degraded, code, message, requestId]
+      properties:
+        degraded:
+          type: boolean
+          description: "[来源: CT-04, 5.3] 恒为 true"
+        code:
+          type: string
+          maxLength: 32
+          enum: [LLM_UNAVAILABLE, VISION_UNAVAILABLE, TTS_UNAVAILABLE]
+          description: "[来源: CT-04, 5.3] 降级错误码"
+        message:
+          type: string
+          maxLength: 200
+          description: "[来源: CT-04, 5.3] 降级消息；逐字使用 5.3 表"
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "[来源: BE-11] 请求追踪 id，UUID + 前缀余量；maxLength 64"
+      additionalProperties: false
+      description: "[来源: CT-04, 5.3] 200 降级响应"
+    ContentObject:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "[来源: MUST-12] 内容唯一标识"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: "[来源: MUST-12] 内容显示名称"
+      additionalProperties: true
+      description: "[来源: MUST-12] 内容对象最小契约；id/name 为必填；其他字段由内容数据源决定，前端按 additionalProperties 消费；具体 schema 在阶段 4 按数据源确定"
+    VisionRequest:
+      type: object
+      required: [image]
+      properties:
+        image:
+          type: string
+          minLength: 1
+          maxLength: 7000000
+          description: "[来源: 输入校验表 L334, BE-08] 前缀 data:image/(jpeg|png|webp);base64,；解码后 ≤5 MiB；maxLength 7000000 为 base64 编码膨胀比 4/3 的换算上限（5 MiB × 4/3 ≈ 6.99 MB，取整 7,000,000）"
+        hint:
+          type: string
+          minLength: 0
+          maxLength: 100
+          description: "[来源: 输入校验表 L335] 可选提示，0-100 Unicode 码点"
+      additionalProperties: false
+      description: "[来源: BE-08, 输入校验表 L334-L335] 图像识别请求体；禁止出现 sessionId"
+    VisionResult:
+      type: object
+      required: [summary]
+      properties:
+        summary:
+          type: string
+          minLength: 1
+          description: "[来源: EXT-02] 匹配景点的 summary；无匹配时返回固定离线文案；长度由 EXT-02 返回决定，契约不额外约束"
+        narrative:
+          type: object
+          additionalProperties: true
+          description: "[来源: EXT-02] narrative 对象；前端只消费 narrative.geo 前 120 字，其余字段按 additionalProperties 消费"
+      additionalProperties: true
+      description: "[来源: EXT-02, MUST-07] 视觉识别成功响应；summary 必填；narrative 结构由后端决定"
+    GeoJsonObject:
+      type: object
+      required: [type, features]
+      properties:
+        type:
+          type: string
+          enum: [FeatureCollection]
+          description: "[来源: RFC 7946] GeoJSON 顶层类型固定为 FeatureCollection"
+        features:
+          type: array
+          items:
+            type: object
+            required: [type, properties, geometry]
+            properties:
+              type:
+                type: string
+                enum: [Feature]
+              properties:
+                type: object
+                additionalProperties: true
+                description: "[来源: RFC 7946] Feature 属性，由数据源决定"
+              geometry:
+                type: object
+                required: [type, coordinates]
+                properties:
+                  type:
+                    type: string
+                    enum: [Polygon, MultiPolygon]
+                  coordinates:
+                    type: array
+                    description: "[来源: RFC 7946] Polygon / MultiPolygon coordinates"
+                additionalProperties: false
+            additionalProperties: false
+      additionalProperties: false
+      description: "[来源: MUST-12, RFC 7946] GeoJSON FeatureCollection；顶层 type 固定 FeatureCollection；features 元素为 Feature，几何类型限定 Polygon / MultiPolygon"
+  responses:
+    BadRequest:
+      description: "[来源: BE-10, BE-07, CT-04] INVALID_ARGUMENT 或 UNKNOWN_ATTRACTION"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: "[来源: BE-04, BE-10, CT-04] AUTH_REQUIRED 或 SESSION_EXPIRED"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: "[来源: CT-04] CONTENT_NOT_FOUND"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    PayloadTooLarge:
+      description: "[来源: BE-08, BE-10, CT-04] PAYLOAD_TOO_LARGE"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    UnsupportedMediaType:
+      description: "[来源: CT-04] UNSUPPORTED_MEDIA_TYPE"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RateLimited:
+      description: "[来源: BE-05, BE-10, CT-04] RATE_LIMITED"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InternalError:
+      description: "[来源: CT-04, DA-10] INTERNAL_ERROR；E2E 预设故障注入例外见 E2E-DEMO-03"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'

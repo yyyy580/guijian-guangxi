@@ -12,6 +12,11 @@ public interface LlmAdapter {
     /** 多轮对话，返回完整回答 */
     String chat(List<ChatMessage> messages);
 
+    /** 指定模型的多轮对话；默认实现忽略 model 并委托给 chat(messages)。 */
+    default String chat(String model, List<ChatMessage> messages) {
+        return chat(messages);
+    }
+
     /** 单轮便捷入口 */
     default String chat(String prompt) {
         return chat(List.of(ChatMessage.user(prompt)));
@@ -31,6 +36,11 @@ public interface LlmAdapter {
         } catch (Exception e) {
             handler.onError(e);
         }
+    }
+
+    /** 指定模型的流式对话；默认实现忽略 model 并委托给 chatStream(messages, handler)。 */
+    default void chatStream(String model, List<ChatMessage> messages, StreamHandler handler) {
+        chatStream(messages, handler);
     }
 
     /** 文本批量向量化（RAG 检索用）；不支持的实现抛 UnsupportedOperationException */

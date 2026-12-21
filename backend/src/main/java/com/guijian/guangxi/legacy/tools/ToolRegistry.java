@@ -1,11 +1,11 @@
-package com.guijian.guangxi.tools;
+package com.guijian.guangxi.legacy.tools;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.guijian.guangxi.adapter.LlmAdapter.ToolDef;
-import com.guijian.guangxi.plan.TravelPlanAgent;
-import com.guijian.guangxi.rag.RagService;
+import com.guijian.guangxi.legacy.plan.TravelPlanAgent;
+import com.guijian.guangxi.legacy.rag.RagService;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
