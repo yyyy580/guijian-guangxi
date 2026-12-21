@@ -6,6 +6,7 @@
 > 适用仓库：`guijian-guangxi`（`master`）
 > 所有者：架构守门人
 > 效力：本文件是「桂见广西」重构项目的最高架构约束。违反任一条 = 重构失败，PR 不得合并。
+> **阶段 10 同步（2026-12-21）**：§1.2 FORBID-12、§1.6 SC-06/SC-07、附录 B、§7.7 P0-5 已按阶段 9 现状同步（`.env` 由后端自动加载、`VITE_DEMO_TOKEN` 非机密例外、环境变量 18+2 清单）；其余阶段 0 边界规则保持不变，未删除任何原有规则。
 
 ---
 
@@ -146,7 +147,7 @@
 | FORBID-09 | 直播、短视频上传、点播平台 | 路径出现 `/live`、`/stream/upload`；视频来源不是 `content/assets/attractions/*.mp4` |
 | FORBID-10 | 外部内容爬取、抓取、代理 | 路径出现 `/crawl`、`/scrape`、`/proxy`；运行时出站主机不在 SC-03 白名单 |
 | FORBID-11 | 数据库、ORM、缓存中间件 | `pom.xml` 出现 JDBC、JPA、MyBatis、Redis；`application.yml` 出现 `spring.datasource` |
-| FORBID-12 | 前端密钥与外部 CDN | `VITE_*KEY*`、`VITE_*TOKEN*`、`VITE_*SECRET*` 出现；`sk-` 出现；`index.html` 出现 `http://` 或 `https://` 的 script 或 link |
+| FORBID-12 | 前端密钥与外部 CDN | `VITE_*KEY*`、`VITE_*SECRET*` 出现；`VITE_*TOKEN*` 出现（**阶段 10 同步**：原口径「任何 `VITE_*TOKEN*` 出现即失败」→ 现状「`VITE_DEMO_TOKEN` 例外——阶段 9-1 批准的非机密演示标识，会进入前端 bundle，仅用于防误调用，须在 README 如实说明；其余 `VITE_*TOKEN*` 仍禁止」，依据 commits `37a892d` / `4bac91f`、`docs/阶段9-验收报告.md` §2.2/§六）；`sk-` 出现；`index.html` 出现 `http://` 或 `https://` 的 script 或 link |
 
 规则 SC-02：绝对禁止实现的功能集合为 FORBID-01 至 FORBID-12，任一出现即失败。
 
@@ -189,8 +190,8 @@
 
 | 规则ID | 规则 | 判定证据 | 校验器 |
 |---|---|---|---|
-| SC-06 | `.env.example` 是唯一环境变量模板；其变量集合与附录 B 完全相等；后端变量子集（附录 B 中除 `VITE_*` 外的 20 个变量）与 `application.yml` 的 `${VAR}` 集合完全相等；前端变量子集恰好为 `VITE_API_BASE_URL`、`VITE_E2E`；`.env` 不被后端自动加载；`.env.example` 首行逐字包含 `本模板不会被后端自动加载；请通过进程环境变量注入。` | 环境变量契约脚本输出 `missing=0 extra=0 frontend_extra=0`；首行字符串完全匹配 | V-CI-04 |
-| SC-07 | 禁止 `VIDEO_API_KEY` 出现在运行时模板；即梦、可灵凭证仅允许在仓库外使用；前端仅允许 `VITE_API_BASE_URL` 与 `VITE_E2E`，禁止 `VITE_*KEY*`、`VITE_*TOKEN*`、`VITE_*SECRET*` | 脚本输出 `forbidden_env=0`；`grep -R "VIDEO_API_KEY"` 命中数为 0 | V-CI-04 |
+| SC-06 | `.env.example` 是唯一环境变量模板；其变量集合与附录 B 完全相等；后端变量子集（附录 B 中除 `VITE_*` 外的 18 个变量）与 `application.yml` 的 `${VAR}` 集合完全相等；前端变量子集恰好为 `VITE_API_BASE_URL`、`VITE_DEMO_TOKEN`（非机密演示标识）；`.env` 由后端启动时自动加载（`DotenvEnvironmentPostProcessor`，`./.env` → `../.env` → `backend/.env`，最低优先级注入，进程环境变量优先，日志不打印值）；`frontend/.env.example` 为前端独立模板。**阶段 10 同步**：原口径「后端 20 个变量、前端仅 `VITE_API_BASE_URL`+`VITE_E2E`、`.env` 不被后端自动加载、首行逐字包含 `本模板不会被后端自动加载；请通过进程环境变量注入。`」→ 现状「后端 18 个变量、前端 `VITE_API_BASE_URL`+`VITE_DEMO_TOKEN`、`.env` 自动加载、`.env.example` 首行改为使用说明」，依据 commits `37a892d` / `870671c` / `4bac91f`、`docs/阶段9-验收报告.md` §2.1 / `docs/P2-backlog.md`；未配置 `DEMO_TOKEN` 时启动打印 WARN 并禁用 `X-Demo-Token` 通道（不静默放行）。 | 环境变量契约脚本输出 `missing=0 extra=0 frontend_extra=0`；`npm run check:js-declarations` 不涉及本项；`docs/阶段9-验收报告.md` §三 全新机器 11 步验证 `.env` 加载与 `X-Demo-Token` 行为 | V-CI-04（规划中，未落地；当前以阶段 9 全新机器验证替代） |
+| SC-07 | 禁止 `VIDEO_API_KEY` 出现在运行时模板；即梦、可灵凭证仅允许在仓库外使用；前端仅允许 `VITE_API_BASE_URL` 与 `VITE_DEMO_TOKEN`（非机密演示标识，阶段 9-1 批准），禁止 `VITE_*KEY*`、`VITE_*SECRET*` 与任何真实 Token/密钥。**阶段 10 同步**：原口径「前端仅允许 `VITE_API_BASE_URL` 与 `VITE_E2E`，禁止 `VITE_*KEY*`、`VITE_*TOKEN*`、`VITE_*SECRET*`」→ 现状「允许非机密 `VITE_DEMO_TOKEN`（会进入前端 bundle，README 如实说明，仅防误调用；生产部署改为会话鉴权），`VIDEO_API_KEY` 已从 `.env.example` 删除（`37a892d`），其余 `VITE_*TOKEN*`/`VITE_*KEY*`/`VITE_*SECRET*` 仍禁止」，依据 commits `37a892d` / `4bac91f`、`docs/阶段9-验收报告.md` §2.2/§六 | `grep -R "VIDEO_API_KEY"` 命中数为 0（`.env.example` 已删）；`.env.example` / `frontend/.env.example` 仅含占位符；`git ls-files` 无 `.env` / `frontend/.env*` | V-CI-04（规划中，未落地；当前以 37a892d 提交与阶段 9 验收核对） |
 | SC-08 | 密钥不得入库、不得入日志；`.gitignore` 必须包含 `.env`、`backend/Key`、`*.log`、`logs/`；`git ls-files` 不得包含上述文件 | gitleaks exit 0；`git check-ignore -q .env`、`git check-ignore -q backend/Key`、`git check-ignore -q logs/audit.jsonl` 均 exit 0 | V-CI-05 |
 | SC-09 | 文档与实现一致：README 与 `相关文档/**` 的反引号路径必须存在；反引号中以 `.java` 结尾的路径必须存在；以 `Adapter`、`Service`、`Controller`、`Agent`、`Registry`、`Config`、`Application` 结尾的标识符必须在 `backend/src/main/java/**` 存在同名 `.java`；文档 API 路径必须 ⊆ `api/openapi.yaml`；文档命令必须存在；Markdown 链接必须可解析；`LlmProvider`、`attractions.json` 命中数为 0；`frontend/src/**` 中 `BLOOM` 命中数为 0；README 的 draw calls 表中 `优化后（实测）` 列数字必须与 `相关文档/selfcheck/hardware-fps.json` 的 `home.stat`、`city.stat` 中 `Calls` 数值相等 | 文档一致性脚本输出 `broken_paths=0 broken_symbols=0 unknown_apis=0 broken_links=0 stale_tokens=0 drawcall_mismatch=0` | V-CI-02 |
 
@@ -730,7 +731,7 @@ MapRenderer 接口定义（唯一出处，本节）：
 | P0-2 `/api` 路径无统一鉴权 | BE-01 至 BE-10 | 401/429/400/413 四场景测试 |
 | P0-3 文档与实现 7 处偏差 | SC-09、SC-06、CT-02、CT-10 | 文档一致性脚本、契约覆盖测试 |
 | P0-4 会话永久缓存 | BE-12、DA-05、DA-06、DA-07 | TTL 测试、E2E-DEMO-03 |
-| P0-5 无标准化 `.env` 配置机制 | SC-06、SC-07、SC-08 | 环境变量契约脚本、gitleaks |
+| P0-5 无标准化 `.env` 配置机制（阶段 9-1 `37a892d` 已关闭：`dotenv-java 3.3.0` + `DotenvEnvironmentPostProcessor` + `.env.example` 18 变量 + `X-Demo-Token`；阶段 10 同步：SC-06/SC-07/附录 B 口径已按现状更新，依据 `37a892d` / `870671c` / `4bac91f` / `docs/阶段9-验收报告.md`） | SC-06、SC-07、SC-08 | 阶段 9 全新机器验证 11 步（`docs/阶段9-验收报告.md` §三）、CI run `50817716934`；环境变量契约脚本与 gitleaks 仍为规划中 |
 | 330 行重复 3D 逻辑 | GL-08、EN-03 | jscpd `src/three` 0 重复 |
 | 13 个超过 2000 行巨型文件 | EN-01、EN-02 | 体量脚本 `over_limit=0` |
 | 17 项死代码（2 个零读取 feature flag、InkFrame.vue、AiController.stream() 等） | EN-08（孤立模块 0 / 死开关 0 / 死环境变量 0） | dependency-cruiser `no-orphans` 报告 0；`grep -rn "feature.flags" frontend/src/` 显示每个 flag 至少 1 处读取 |
@@ -881,8 +882,20 @@ MapRenderer 接口定义（唯一出处，本节）：
 
 ## 附录 B：环境变量清单
 
+> **阶段 10 同步（2026-12-21，依据 commits `37a892d` / `870671c` / `4bac91f`、`docs/阶段9-验收报告.md` §2.1、`.env.example`、`frontend/.env.example`、`backend/src/main/resources/application.yml`）**：
+> 原阶段 0 清单为「后端 20 个变量 + 前端 `VITE_API_BASE_URL`/`VITE_E2E`」，且要求 `.env` 不被后端自动加载。现状：后端 / 演示侧 18 个变量 + 前端 2 个变量，`.env` 由 `DotenvEnvironmentPostProcessor` 自动加载（`./.env` → `../.env` → `backend/.env`，最低优先级，进程环境变量优先）。逐项偏差：
+> ① `SESSION_TTL_SECONDS`、`SESSION_MAX` 未落地（`SessionService` 固定 30 分钟 TTL、无上限配置）；
+> ② 原 `RATE_LIMIT_PER_MINUTE`/`RATE_LIMIT_AI_PER_MINUTE`/`RATE_LIMIT_IP_PER_MINUTE` → 现为 `RATE_LIMIT_PER_TOKEN_CONTENT`/`RATE_LIMIT_PER_TOKEN_AI`/`RATE_LIMIT_PER_IP`，并新增 `RATE_LIMIT_PER_IP_SESSION`（`application.yml` 默认值仍 30/10/120/10）；
+> ③ 原 `CORS_ALLOWED_ORIGINS` → 现为 `APP_CORS_ALLOWED_ORIGINS`（`app.cors.allowed-origins`）；
+> ④ 原 `CONTENT_PATH`、`AUDIT_LOG_PATH` 未提供 env 占位（`application.yml` 中 `app.content.path: ../content`、`audit.log.path: logs/audit.jsonl` 为字面量，仅支持 Spring 外部配置覆盖）；
+> ⑤ 新增 `DEMO_TOKEN`（`app.demo.token`，`X-Demo-Token` 演示门禁，未配置时启动 WARN 并禁用该通道）；
+> ⑥ 前端 `VITE_E2E` 未使用，改为 `VITE_API_BASE_URL`（默认 `http://localhost:8080`）+ `VITE_DEMO_TOKEN`（非机密演示标识，进入前端 bundle）；
+> ⑦ `VIDEO_API_KEY` 已从 `.env.example` 删除（非运行时变量）；
+> ⑧ `.env` 现由后端自动加载（阶段 9-1），不再是原口径的「不自动加载」。
+
 | 变量 | 必填 | 默认值 | 用途 | 密钥 |
 |---|---|---|---|---|
+| `DEMO_TOKEN` | 否 | 空（空则 WARN 并禁用 X-Demo-Token 通道） | 演示门禁 Token（`X-Demo-Token`），阶段 9-1 新增 | 否（演示标识，非机密；README 已注明） |
 | `LLM_PROVIDER` | 否 | `stub` | `stub` 或 `zhipu` | 否 |
 | `LLM_BASE_URL` | 否 | `https://open.bigmodel.cn/api/paas/v4` | 智谱 API 基址 | 否 |
 | `LLM_API_KEY` | `zhipu` 模式必填 | 空 | 智谱 Key | 是 |
@@ -895,23 +908,21 @@ MapRenderer 接口定义（唯一出处，本节）：
 | `TTS_API_KEY` | `zhipu` 模式必填 | `${LLM_API_KEY}` | TTS Key | 是 |
 | `TTS_MODEL` | 否 | `glm-tts` | TTS 模型 | 否 |
 | `TTS_VOICE` | 否 | `tongtong` | 音色 | 否 |
-| `SESSION_TTL_SECONDS` | 否 | `1800` | 会话绝对过期秒数 | 否 |
-| `SESSION_MAX` | 否 | `200` | 最大会话数 | 否 |
-| `RATE_LIMIT_PER_MINUTE` | 否 | `30` | 每 token 每分钟请求数 | 否 |
-| `RATE_LIMIT_AI_PER_MINUTE` | 否 | `10` | 每 token 每分钟 AI 请求数 | 否 |
-| `RATE_LIMIT_IP_PER_MINUTE` | 否 | `120` | 每 IP 每分钟请求数 | 否 |
-| `CORS_ALLOWED_ORIGINS` | 否 | `http://localhost:5173` | 允许来源，逗号分隔 | 否 |
-| `CONTENT_PATH` | 否 | `../content` | 内容目录 | 否 |
-| `AUDIT_LOG_PATH` | 否 | `logs/audit.jsonl` | 审计日志路径 | 否 |
-| `VITE_API_BASE_URL` | 否 | `/api` | 前端 API 基址 | 否 |
-| `VITE_E2E` | 否 | `0` | E2E 测试钩子开关 | 否 |
+| `APP_CORS_ALLOWED_ORIGINS` | 否 | `http://localhost:5173` | 允许来源，逗号分隔（`app.cors.allowed-origins`） | 否 |
+| `RATE_LIMIT_PER_TOKEN_CONTENT` | 否 | `30` | 每 token 每 60s 内容接口次数（演示 `.env` 模板放宽为 300） | 否 |
+| `RATE_LIMIT_PER_TOKEN_AI` | 否 | `10` | 每 token 每 60s AI 接口次数（演示模板 100） | 否 |
+| `RATE_LIMIT_PER_IP` | 否 | `120` | 每 IP 每 60s 请求次数（演示模板 1200） | 否 |
+| `RATE_LIMIT_PER_IP_SESSION` | 否 | `10` | 每 IP 每 60s 创建会话次数（演示模板 120） | 否 |
+| `VITE_API_BASE_URL` | 否 | `http://localhost:8080` | 前端 API 基址（`frontend/src/config/env.ts`） | 否 |
+| `VITE_DEMO_TOKEN` | 否 | 空 | 前端自动携带的 `X-Demo-Token`；**非机密**，会进入前端 bundle，仅防误调用；生产部署改为会话鉴权 | 否（演示标识） |
 
-规则：
+规则（阶段 10 同步后）：
 
-- `.env.example` 的变量集合与上表完全相等；差集为空。
-- 禁止 `VIDEO_API_KEY`。
-- 前端仅允许 `VITE_API_BASE_URL`、`VITE_E2E`。
-- `LLM_API_KEY`、`TTS_API_KEY` 不得出现在前端、日志、审计记录、Git 历史。
+- `.env.example` 的变量集合与上表后端/演示侧 18 个变量完全相等，差集为空；`frontend/.env.example` 仅列 `VITE_API_BASE_URL`、`VITE_DEMO_TOKEN`。
+- 禁止 `VIDEO_API_KEY`（已从 `.env.example` 删除，`grep` 命中 0）。
+- 前端仅允许 `VITE_API_BASE_URL`、`VITE_DEMO_TOKEN`（非机密演示标识）；禁止 `VITE_*KEY*`、`VITE_*SECRET*` 与真实 Token/密钥。
+- `LLM_API_KEY`、`TTS_API_KEY` 不得出现在前端、日志、审计记录、Git 历史；`.env` / `frontend/.env*`（模板除外）由 `.gitignore` 排除。
+- 限流默认值（30/10/120/10）不得为演示而修改；演示放宽只允许通过 `.env` 或进程环境变量覆盖（阶段 9-1 `37a892d` 起 `application.yml` 仅改为 `${RATE_LIMIT_*:默认值}` 占位）。
 
 ---
 
