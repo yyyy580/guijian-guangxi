@@ -289,10 +289,10 @@ onBeforeUnmount(() => {
 .hint {
   margin-top: 4px;
   font-size: 12px;
-  /* 基线（inkTheme=false）：浅色背景上改深墨蓝字提升对比；inkTheme=true 由 html.ink-theme .hint.ink-panel 接管 color */
+  /* 基线（inkTheme=false）：浅色背景上改深墨蓝字提升对比；inkTheme=true 由 html.ink-theme .hint.ink-panel 接管 color。
+     P1-8 对比度断言：移除原 opacity:.8（否则 theme-on 实际对比度 3.53:1 < 4.5:1），双主题均满足 WCAG AA。 */
   color: #0b2239;
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
-  opacity: 0.8;
 }
 
 .spot-list {

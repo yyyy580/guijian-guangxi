@@ -82,6 +82,7 @@ export async function mockAttractionDetails(page) {
         id,
         name: id,
         cityId: 'nanning',
+        coord: [108.3, 22.8],
         summary: '',
         narrative: { geo: '', legend: '', history: '', extended: '' },
         assets: {},
