@@ -1,3 +1,4 @@
+import { reactive } from 'vue'
 import { synthesizeSpeech } from '@/services/tts.service'
 /** 智能挑选最优中文音色：在线自然音色 > 本地音色 > 浏览器默认。 */
 let bestVoice = null
@@ -34,7 +35,8 @@ let onAllPlayedCb = null
 let firstSoundFired = false
 // 服务端 TTS 熔断：降级/异常后后续句子直接本地合成
 let ttsRemoteState = 'unknown' // unknown | on | off
-const ttsFallbackEvents = []
+// 响应式：useNarratorState 的 ttsMode 依赖该日志长度，首轮回退发生时即时触发重渲染
+const ttsFallbackEvents = reactive([])
 const TTS_BALANCE_RE = /余额不足|无可用资源包|1113/i
 let ttsProbePromise = null
 
