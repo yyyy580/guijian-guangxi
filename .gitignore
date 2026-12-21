@@ -32,6 +32,12 @@ tmp/
 # 前端构建缓存
 frontend/.vite/
 
+# Playwright E2E 产物
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/playwright/.cache/
+
 # 用户本地误建文件
 backend/Key
 backend/backend-start.log
