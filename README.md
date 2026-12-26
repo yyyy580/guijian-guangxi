@@ -4,7 +4,7 @@
 
 第九届传智杯 · AI Web 网页开发挑战赛参赛作品（大学B组）。
 
-> 最后更新：2026-12-21
+> 最后更新：2026-12-26（国赛材料同步：技术文档、项目介绍文档、演示视频、提交材料清单）
 
 ## 作品简介
 
@@ -23,6 +23,23 @@
 **内容四重叙事**：每个景点含「地理科普 / 民间传说 / 历史人事 / 风物延伸」四个篇章，内容层 JSON 数据驱动——改景点零代码。
 
 **宣纸青绿山水视觉**：全站采用宣纸亮色体系——`#f4f0e6` 宣纸底 + 白色 42% 半透明面板 + 深灰墨线 + 石绿/石青点缀，朱砂只用于印章与少量活跃态；面板四角纯 CSS 回纹、轻微 3px 模糊，按钮白底墨线框、hover 淡青绿水墨晕染；问答/讲解/景点卡片/城市 HUD/大屏/首屏统一楷体，气泡与行程卷轴使用 feTurbulence 宣纸噪点，四城地图配专属竖排落款；景点页城市徽记改透明细线标签（8% 纸底 + 城市色圆点 + 纸白光晕），背景墙透出且文字可读，四城统一；四城城市页各配专属山水背景图（`content/city-bg/{baise,nanning,guilin,beihai}.jpg`：上层 `contain` 完整显示、下层同图 `cover+blur` 补边、叠 42% 米黄雾，透明 3D 画布浮于图上）；首页最底层铺青绿山水画原图 `/shanshui-bg.jpg`（cover 居中 + `rgba(245,240,230,.4)` 宣纸雾化遮罩），其上叠 3 团 20% 白色 `blur(40px)` 椭圆慢雾（120/160/200s 交替漂移）；水面再叠两层程序化无缝流光（Canvas 正弦水纹 data URL、双周期视差、`feature.flags.riverFlow` 可调 enabled/speed/direction/opacity，仅 transform 位移、GPU 合成），3D 画布透明，地图顶面压深并勾细墨顶缘、底部加墨色接触阴影与 3 圈极淡石青涟漪，像从画中水面浮起；左上标题与右上数据入口加 `rgba(255,255,255,.6)+blur(4px)` 宣纸雾面框；移除 Bloom/粒子/科技网格，不改拾取/LOD/合批逻辑。该宣纸青绿主题由 `feature.flags.inkTheme` 控制（默认 true）：开启时 `main.js` 为 `<html>` 挂 `ink-theme` 类并动态加载 `styles/ink.css`；关闭时 UI 完整回退暗色科技基线（`--ink-*` 变量门控 + 146 处 `html.ink-theme` 规则门控），**3D 青绿山水渲染层按既定口径不随开关回退**。
+
+## 国赛提交材料与演示视频（2026-12-26 同步）
+
+> 官方要求（2026 第九届传智杯 AI Web 网页开发挑战赛国赛）：代码仓库（Public/评审可访问、完整 Git 历史、README 与依赖/环境配置说明）、演示视频（5–8 分钟、MP4、≥1080p、普通话讲解可配字幕）、技术文档（PDF、≤30 页，含项目概述/需求分析/系统架构/AI 技术方案/核心功能实现/测试与部署/总结与展望、AI 选型与优化、技术/应用创新点）、在线演示（可选加分项）。国赛作品提交截止：**2026-12-27**，官网统一提交，提交后不得修改。
+
+| 提交项 | 当前材料 | 状态 |
+|---|---|---|
+| 代码仓库 | <https://github.com/yyyy580/guijian-guangxi>（完整 Git 历史，最新基线 `bca1caf`） | 提交前需人工确认仓库 Public 且最新文档/演示物料已 commit & push |
+| README / 环境配置 | 本 README（项目介绍/技术架构/运行指南/团队信息/依赖清单）+ `.env.example` + `frontend/.env.example` | 已同步（2026-12-26）；仅占位符，无真实密钥 |
+| 演示视频 | `桂见广西-国赛演示-2026-12-25.mp4`（别名 `final-demo.mp4`）：**5 分 20.267 秒**、1920×1080、H.264 High L4.1 + AAC 双声道、86.70 MiB；普通话 TTS 解说 + 40 条内嵌中文字幕；覆盖 9 项关键功能 | 已验证（ffprobe / 完整解码 / 字幕校验 / 关键帧目检）；源字幕 `桂见广西-国赛演示-2026-12-25.srt` |
+| 技术文档 | [相关文档/技术文档.pdf](相关文档/技术文档.pdf)（源 [docs/技术文档.md](docs/技术文档.md)，同步 `相关文档/技术文档.md` / `.docx`） | 国赛版 v2.0（2026-12-26），实测 **10 页**（≤30 页） |
+| 项目介绍文档 | [相关文档/桂见广西（介绍文档）.docx](相关文档/桂见广西（介绍文档）.docx) / `.pdf`（源 [docs/项目介绍文档.md](docs/项目介绍文档.md)） | 国赛版 v2.0（2026-12-26）：10 张当前界面截图 + 新版架构图 |
+| 提交材料清单 | [相关文档/提交材料清单.md](相关文档/提交材料清单.md) | 国赛版 v2.0：官方要求对照、文件索引、不要提交项、提交前检查清单 |
+| 演示视频分镜脚本 | [相关文档/演示视频分镜脚本.md](相关文档/演示视频分镜脚本.md) / `.docx` | 已同步为成片实际版（5:20.267） |
+| 在线演示（可选加分） | 未提供公网地址 | 未部署；本地 `scripts/dev.*` / `demo.*` 可一键复现；公网部署变量与步骤见下文与 `docs/技术文档.md` §6.2 |
+
+**演示视频口径说明**：全程 `LLM_PROVIDER=stub`、`TTS_PROVIDER=stub`，AI 回复为固定占位文案；为清晰展示 SSE 流式效果，录制脚本仅对真实 SSE 响应按帧展示性节流（约 420ms/帧），不改变返回内容；`inkTheme=false` 通过 Playwright 路由改写开关后重载实现（未改源码并已恢复）；2D 降级由真实 `WEBGL_lose_context` 触发；原始录屏无系统音轨，TTS 普通话解说为唯一主音轨。复现脚本：`e2e/demo-recorder.spec.js`、`scripts/clip-demo.ps1`、`scripts/clip-demo-content.json`。
 
 ## 技术架构
 
@@ -50,9 +67,20 @@ guijian-guangxi/
 └─ docs/        技术文档 / 开发计划方案 / data-testid 矩阵 / 7c 验收报告
 ```
 
-详细设计见 [docs/技术文档.md](docs/技术文档.md) 与 [docs/开发计划方案-v0.1.md](docs/开发计划方案-v0.1.md)；测试与验收见 [docs/testid-matrix.md](docs/testid-matrix.md) 与 [docs/7c-验收报告.md](docs/7c-验收报告.md)；阶段 9 部署与全新机器验证见 [docs/阶段9-验收报告.md](docs/阶段9-验收报告.md)。完整版及 docx/pdf 见赛事材料包；提交历史见 `git log`。
+详细设计见 [docs/技术文档.md](docs/技术文档.md)（国赛版 v2.0，PDF 见 [相关文档/技术文档.pdf](相关文档/技术文档.pdf)）；项目展示见 [docs/项目介绍文档.md](docs/项目介绍文档.md)（DOCX/PDF 见 `相关文档/桂见广西（介绍文档）.*`）；提交核对见 [相关文档/提交材料清单.md](相关文档/提交材料清单.md)。测试与验收见 [docs/testid-matrix.md](docs/testid-matrix.md)、[docs/7c-验收报告.md](docs/7c-验收报告.md)、[docs/阶段9-验收报告.md](docs/阶段9-验收报告.md)、[docs/阶段10-总复盘.md](docs/阶段10-总复盘.md) 与 [docs/P2-backlog.md](docs/P2-backlog.md)。[docs/开发计划方案-v0.1.md](docs/开发计划方案-v0.1.md) 为立项基线（其中 ECharts GL、RAG 全链路等早期规划已被现行实现替代或归档，现行口径以上述文档为准）；提交历史见 `git log`。
 
 ## 运行指南
+
+### 环境与依赖清单
+
+| 类别 | 要求 / 版本 |
+|---|---|
+| 运行时与包管理 | JDK 21+（`backend/pom.xml` 目标 21；CI 使用 JDK 21）、Maven 3.9+、Node.js 20+（实测 Node 22.15.0）、npm 10+ |
+| 后端依赖 | Spring Boot `3.4.5`（`spring-boot-starter-web`、`spring-boot-starter-test`）、`io.github.cdimascio:dotenv-java:3.3.0`、Java 内置 `HttpClient`；无数据库 / 外部缓存 / 向量库运行依赖 |
+| 前端依赖 | Vue `^3.5.0`、Vite `^6.0.0`、Pinia `^2.3.0`、Vue Router `^4.5.0`、Element Plus `^2.9.0`、Three.js `^0.186.1`、GSAP `^3.15.0`、d3-geo `^3.1.1`、TypeScript `^5.9.3` |
+| 测试 / 演示工具 | Playwright `^1.66.1`（E2E 需 `npx playwright install chromium`）；Windows PowerShell 5+ 或 Git Bash；FFmpeg 仅在重新剪辑演示视频时需要（非运行依赖） |
+| 浏览器 | 支持 WebGL2 的现代桌面浏览器（推荐 Chrome / Edge；语音输入依赖 Web Speech API，不支持时自动置灰；无 WebGL 自动切换 2D 地图） |
+| 环境变量模板 | [.env.example](.env.example)（后端/演示侧 18 个变量，仅占位符/公开默认值）与 [frontend/.env.example](frontend/.env.example)（2 个变量）；`cp .env.example .env` 后即可启动 |
 
 ### 快速开始（一键脚本，推荐）
 

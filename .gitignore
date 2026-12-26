@@ -47,3 +47,8 @@ backend/backend-start.log
 
 # Office 锁文件（文档打开时生成）
 ~$*
+
+# 国赛大体积演示物料（成片、原始录屏与剪辑中间产物；通过官网/Release 单独交付）
+demo-recordings/
+final-demo.mp4
+桂见广西-国赛演示-*.mp4

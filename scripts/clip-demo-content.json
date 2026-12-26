@@ -1,0 +1,246 @@
+{
+  "project": "桂见广西",
+  "date": "2026-12-25",
+  "output": "桂见广西-国赛演示-2026-12-25.mp4",
+  "targetDurationSec": 320,
+  "minAcceptDurationSec": 300,
+  "maxAcceptDurationSec": 360,
+  "rawVideo": "demo-recordings/guijian-demo-raw.webm",
+  "rawTimeline": "demo-recordings/timeline.json",
+  "background": "content/shanshui-bg.jpg",
+  "ttsVoice": "Microsoft Huihui Desktop",
+  "ttsRate": 2,
+  "rawTtsRate": 2,
+  "labelLeft": "桂见广西 · 国赛演示",
+  "labelRight": "第九届传智杯 · AI Web 网页开发挑战赛",
+  "footer": "团队：绿水千山 · 百色学院 · 2026 年 12 月",
+  "intro": [
+    {
+      "id": "intro-title",
+      "kind": "title",
+      "minDuration": 8.5,
+      "pad": 2.8,
+      "title": "桂见广西",
+      "subtitle": "3D 地图漫游四城九景 · AI 替风景开口说话",
+      "tagline": "宣纸青绿山水 · 四层 AI 能力 · 2D 降级永不翻车",
+      "footer": "团队：绿水千山 · 百色学院 · 第九届传智杯 AI Web 网页开发挑战赛",
+      "narration": "桂见广西，一座让人隔着屏幕就想动身的广西。"
+    },
+    {
+      "id": "intro-positioning",
+      "kind": "content",
+      "minDuration": 12.0,
+      "pad": 2.6,
+      "heading": "项目定位",
+      "subtitle": "一座会讲故事的广西",
+      "bullets": [
+        "广西 3D 浮雕省图，四城九景沉浸下钻",
+        "宣纸青绿山水视觉，内容 JSON 数据驱动",
+        "AI 讲解、问答、识景与唤醒风景四层能力"
+      ],
+      "narration": "项目以三维广西省图串联四城九景，内容数据驱动，并融合 AI 讲解、问答、识景与唤醒风景四层能力。"
+    },
+    {
+      "id": "intro-stack",
+      "kind": "content",
+      "minDuration": 12.0,
+      "pad": 2.6,
+      "heading": "技术栈与 stub 演示模式",
+      "subtitle": "前后端分离 · 适配器可插拔 · 零真实模型额度",
+      "bullets": [
+        "前端：Vue3 + Vite + Three.js + GSAP",
+        "后端：Spring Boot 3 + Java 21 + SSE",
+        "录屏全程 stub 模式：LLM_PROVIDER / TTS_PROVIDER"
+      ],
+      "narration": "前端采用 Vue 三、Vite 与 Three.js，后端基于 Spring Boot，全流程运行在占位模式，不消耗真实模型额度。"
+    },
+    {
+      "id": "intro-ai-fallback",
+      "kind": "content",
+      "minDuration": 13.0,
+      "pad": 2.6,
+      "heading": "AI 能力与降级设计",
+      "subtitle": "四层 AI 能力 · 多级降级 · 演示永不翻车",
+      "bullets": [
+        "流式讲解：服务端 TTS 失败回退本地语音",
+        "2D 容错：WebGL 丢失自动切换 2D SVG",
+        "主题开关：inkTheme 一键切换水墨 / 暗色基线",
+        "唤醒风景：预生成视频懒加载，失败回退静照"
+      ],
+      "narration": "AI 能力覆盖流式问答与语音讲解；当 WebGL 上下文丢失时，自动降级为二维地图，保证演示稳定。"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "ch01",
+      "index": "01",
+      "title": "3D 省图与百色下钻",
+      "subtitle": "WebGL 三维广西省图 · 点击百色进入城市",
+      "narration": "第一部分，三维省图与百色下钻。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch02",
+      "index": "02",
+      "title": "AI 讲解与唤醒风景",
+      "subtitle": "流式字幕 · 本地语音回退 · 静照变动态视频",
+      "narration": "第二部分，AI 讲解与唤醒风景。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch03",
+      "index": "03",
+      "title": "3 天行程规划",
+      "subtitle": "聊天面板输入需求 · 生成 plan-card",
+      "narration": "第三部分，三天行程规划卡片。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch04",
+      "index": "04",
+      "title": "2D 降级容错",
+      "subtitle": "WEBGL_lose_context · 2D SVG 与降级提示",
+      "narration": "第四部分，WebGL 丢失后的二维地图降级。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch05",
+      "index": "05",
+      "title": "inkTheme 主题切换",
+      "subtitle": "feature.flags 开关 · 水墨与暗色基线切换",
+      "narration": "第五部分，inkTheme 主题开关切换。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch06",
+      "index": "06",
+      "title": "SSE 流式问答",
+      "subtitle": "stub 固定回复 · sources → delta → done",
+      "narration": "第六部分，SSE 流式问答与来源展示。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch07",
+      "index": "07",
+      "title": "3D 数据大屏",
+      "subtitle": "首页入口 · 三维地图与图层控制",
+      "narration": "第七部分，三维数据可视化大屏。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    },
+    {
+      "id": "ch08",
+      "index": "08",
+      "title": "桂林 · 象鼻山全流程",
+      "subtitle": "城市下钻 · 讲解唤醒 · 规划问答 · 2D 降级",
+      "narration": "第八部分，桂林象鼻山全流程演示。",
+      "minDuration": 6.0,
+      "pad": 2.2
+    }
+  ],
+  "outro": [
+    {
+      "id": "outro-recap",
+      "kind": "content",
+      "minDuration": 14.0,
+      "pad": 2.6,
+      "heading": "演示功能回顾",
+      "subtitle": "按国赛演示清单逐项完成",
+      "bullets": [
+        "3D 省图 · 百色下钻 · AI 讲解与唤醒风景",
+        "3 天百色行程 plan-card · SSE 流式问答",
+        "WebGL 丢失 2D 降级 · inkTheme 主题切换",
+        "3D 数据大屏 · 桂林象鼻山全流程复现"
+      ],
+      "narration": "本次演示覆盖三维省图、百色与桂林下钻、AI 讲解与唤醒风景、行程规划、二维降级、主题切换、流式问答和数据大屏。"
+    },
+    {
+      "id": "outro-engineering",
+      "kind": "content",
+      "minDuration": 14.0,
+      "pad": 2.6,
+      "heading": "工程亮点",
+      "subtitle": "统一管线 · 多级降级 · 可复现录制",
+      "bullets": [
+        "统一渲染管线 createMapRenderer + MapRenderer",
+        "四个全局 Filter：审计 / 鉴权 / 限流 / 输入校验",
+        "SSE 事件流：sources → delta → done / degraded",
+        "Playwright 自动录屏 + 时间戳对齐剪辑"
+      ],
+      "narration": "工程侧统一 Three.js 渲染管线，封装 SSE 流式事件与多级降级策略；本次录制全程使用占位模式，可离线复现。"
+    },
+    {
+      "id": "outro-notes",
+      "kind": "content",
+      "minDuration": 11.0,
+      "pad": 2.6,
+      "heading": "演示说明",
+      "subtitle": "stub 模式 · 固定回复 · 流式呈现",
+      "bullets": [
+        "AI 回复为 stub 固定占位文案，未调用真实模型",
+        "录屏脚本仅对 SSE 帧做展示性节流，不改数据",
+        "2D 降级由 WEBGL_lose_context 实时触发",
+        "inkTheme=false 通过路由改写开关，不改源码"
+      ],
+      "narration": "演示全程使用占位模式，AI 回复为固定文案；录屏仅对 SSE 帧做展示性节流，降级与主题切换均实时触发。"
+    },
+    {
+      "id": "outro-thanks",
+      "kind": "thanks",
+      "minDuration": 8.5,
+      "pad": 2.8,
+      "title": "谢谢观看",
+      "subtitle": "桂见广西 · 绿水千山 · 百色学院",
+      "footer": "第九届传智杯 AI Web 网页开发挑战赛 · 大学 B 组",
+      "narration": "桂见广西，期待与你一起看见广西。"
+    }
+  ],
+  "rawNarration": [
+    { "at": 3.0, "text": "首页加载 3D 广西省图", "say": "首页加载三维广西省图" },
+    { "at": 10.5, "text": "点击百色，下钻城市地图", "say": "点击百色，下钻城市地图" },
+    { "at": 17.9, "text": "进入百色起义纪念馆", "say": "进入百色起义纪念馆" },
+    { "at": 22.5, "text": "AI 讲解员开始讲解", "say": "AI 讲解员开始讲解" },
+    { "at": 25.4, "text": "服务端 TTS 降级为本地语音", "say": "服务端语音降级为本地语音" },
+    { "at": 30.3, "text": "点击唤醒风景，静照变视频", "say": "点击唤醒风景，静照变视频" },
+    { "at": 34.5, "text": "AI 视频动态播放，沉浸观景", "say": "AI 视频动态播放，沉浸观景" },
+    { "at": 40.5, "text": "发送 3 天百色行程请求", "say": "发送三天百色行程请求" },
+    { "at": 43.3, "text": "plan-card 展示三天行程", "say": "行程规划卡片展示三天行程" },
+    { "at": 48.0, "text": "返回百色城市视图", "say": "规划完成，返回百色城市视图" },
+    { "at": 53.0, "text": "WebGL 丢失，自动降级 2D", "say": "三维上下文丢失，自动降级二维地图" },
+    { "at": 56.1, "text": "2D SVG 地图与降级提示", "say": "二维矢量地图与降级提示" },
+    { "at": 58.9, "text": "切换 inkTheme=false", "say": "切换水墨主题开关为关闭" },
+    { "at": 62.0, "text": "UI 回退暗色科技基线", "say": "界面回退暗色科技基线" },
+    { "at": 65.0, "text": "仅 3D 渲染保持青绿山水", "say": "仅三维渲染保持青绿山水" },
+    { "at": 70.0, "text": "恢复宣纸青绿水墨主题", "say": "恢复宣纸青绿水墨主题" },
+    { "at": 75.5, "text": "提问：广西有什么美食", "say": "提问：广西有什么美食" },
+    { "at": 78.2, "text": "SSE 流式输出固定回复", "say": "SSE 流式输出固定回复" },
+    { "at": 81.3, "text": "附带九景来源，逐字呈现", "say": "附带九景来源，逐字呈现" },
+    { "at": 84.2, "text": "点击进入数据大屏", "say": "点击进入数据大屏" },
+    { "at": 86.3, "text": "3D 大屏展示广西地图", "say": "三维大屏展示广西地图" },
+    { "at": 89.2, "text": "图层控制与地图可视化", "say": "图层控制与地图可视化" },
+    { "at": 92.0, "text": "返回首页，进入桂林场景", "say": "返回首页，进入桂林场景" },
+    { "at": 99.3, "text": "点击桂林，下钻城市地图", "say": "点击桂林，下钻城市地图" },
+    { "at": 102.5, "text": "城市地图展示象鼻山光柱", "say": "城市地图展示象鼻山光柱" },
+    { "at": 106.8, "text": "进入桂林象鼻山景点页", "say": "进入桂林象鼻山景点页" },
+    { "at": 111.4, "text": "AI 讲解员开始讲解", "say": "AI 讲解员开始讲解" },
+    { "at": 114.1, "text": "本地语音与字幕同步呈现", "say": "本地语音与字幕同步呈现" },
+    { "at": 119.2, "text": "点击唤醒象鼻山动态风景", "say": "点击唤醒象鼻山动态风景" },
+    { "at": 124.5, "text": "AI 图生视频正在加载", "say": "AI 图生视频正在加载" },
+    { "at": 132.0, "text": "象鼻山风景被唤醒播放", "say": "象鼻山风景被唤醒播放" },
+    { "at": 137.6, "text": "发送 3 天广西行程请求", "say": "发送三天广西行程请求" },
+    { "at": 140.5, "text": "三天行程卡片完整展示", "say": "三天行程卡片完整展示" },
+    { "at": 143.3, "text": "返回与问答链路继续演示", "say": "继续演示问答链路" },
+    { "at": 147.1, "text": "提问：漓江为什么甲天下", "say": "提问：漓江为什么甲天下" },
+    { "at": 150.0, "text": "SSE 流式输出固定回复", "say": "SSE 流式输出固定回复" },
+    { "at": 153.2, "text": "附带九景来源，完整链路", "say": "附带九景来源，完整链路" },
+    { "at": 156.2, "text": "stub 模式稳定可复现", "say": "占位模式稳定可复现" },
+    { "at": 160.3, "text": "桂林同样支持 2D 降级", "say": "桂林同样支持二维降级" },
+    { "at": 163.0, "text": "全流程演示完成", "say": "全流程演示完成" }
+  ]
+}
